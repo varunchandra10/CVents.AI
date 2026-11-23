@@ -15,7 +15,8 @@ from backend.core.config import Settings, get_settings
 from backend.core.exceptions import AppError, AuthenticationError
 from backend.core.logging import get_logger, setup_logging
 from backend.core.security import verify_session_token
-from backend.database.connection import check_db_health, get_engine
+from backend.database.connection import get_engine, init_db
+from backend.database.health import check_db_health
 
 
 @asynccontextmanager
@@ -32,9 +33,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     )
     logger.info("CVents.AI backend service starting on %s:%d", settings.host, settings.port)
 
-    # Validate database engine connection
+    # Initialize database & run pending migrations
     try:
         engine = get_engine(settings.db_path)
+        init_db(engine)
         health = check_db_health(engine)
         logger.info("Database initialized successfully: %s", health)
     except Exception as exc:

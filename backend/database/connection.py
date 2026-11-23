@@ -3,6 +3,7 @@ connection.py — CVents.AI
 SQLAlchemy Engine Factory with SQLite WAL Mode & Referential Integrity.
 """
 
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Generator
 
@@ -15,7 +16,7 @@ from backend.core.logging import get_logger
 logger = get_logger("database")
 
 
-def apply_sqlite_pragmas(dbapi_connection: Any, connection_record: Any) -> None:
+def apply_pragmas(dbapi_connection: Any, connection_record: Any = None) -> None:
     """
     Enforces critical SQLite production PRAGMAs on every raw DBAPI connection.
     - WAL Mode: High-concurrency readers do not block writers.
@@ -50,7 +51,7 @@ def get_engine(db_path: Path | None = None) -> Engine:
         echo=False,
     )
 
-    event.listen(engine, "connect", apply_sqlite_pragmas)
+    event.listen(engine, "connect", apply_pragmas)
     return engine
 
 
@@ -59,20 +60,38 @@ def get_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
-def check_db_health(engine: Engine) -> dict[str, Any]:
+@contextmanager
+def get_session(engine: Engine | None = None) -> Generator[Session, None, None]:
     """
-    Validates database connectivity, WAL mode, foreign key enforcement, and table count.
+    Context manager that yields an SQLAlchemy Session with automatic commit/rollback.
     """
-    with engine.connect() as conn:
-        journal_mode = conn.execute(text("PRAGMA journal_mode;")).scalar()
-        foreign_keys = conn.execute(text("PRAGMA foreign_keys;")).scalar()
-        table_count = conn.execute(
-            text("SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")
-        ).scalar()
+    if engine is None:
+        engine = get_engine()
 
-        return {
-            "status": "healthy",
-            "journal_mode": journal_mode,
-            "foreign_keys_enabled": bool(foreign_keys),
-            "table_count": table_count,
-        }
+    factory = get_session_factory(engine)
+    session = factory()
+    try:
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+def init_db(engine: Engine | None = None) -> None:
+    """
+    Initializes the database by running all pending migrations.
+    """
+    from backend.database.migrations.runner import MigrationRunner
+
+    if engine is None:
+        engine = get_engine()
+
+    runner = MigrationRunner(engine)
+    applied = runner.apply_all()
+    if applied:
+        logger.info("Database initialized. Applied migrations: %s", applied)
+    else:
+        logger.info("Database already initialized and up to date.")
