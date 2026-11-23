@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="100%" height="100%">
+  <defs>
+    <style>
+      .bg { fill: #0f172a; }
+      .panel { fill: #1e293b; stroke: #334155; stroke-width: 1.5; rx: 8px; }
+      .card { fill: #0f172a; stroke: #334155; stroke-width: 1; rx: 6px; }
+      .card-warning { fill: #1e1b18; stroke: #d97706; stroke-width: 1.5; rx: 6px; }
+      .text-title { fill: #f8fafc; font-family: -apple-system, sans-serif; font-size: 18px; font-weight: 700; }
+      .text-h2 { fill: #f1f5f9; font-family: -apple-system, sans-serif; font-size: 14px; font-weight: 600; }
+      .text-body { fill: #94a3b8; font-family: -apple-system, sans-serif; font-size: 12px; }
+      .text-amber { fill: #fbbf24; font-family: -apple-system, sans-serif; font-size: 12px; font-weight: 600; }
+      .text-green { fill: #4ade80; font-family: -apple-system, sans-serif; font-size: 12px; font-weight: 600; }
+      .text-accent { fill: #38bdf8; font-family: -apple-system, sans-serif; font-size: 12px; font-weight: 600; }
+      .btn-confirm { fill: #15803d; rx: 5px; cursor: pointer; }
+      .btn-reject { fill: #b91c1c; rx: 5px; cursor: pointer; }
+      .btn-edit { fill: #0369a1; rx: 5px; cursor: pointer; }
+      .btn-text { fill: #ffffff; font-family: -apple-system, sans-serif; font-size: 11px; font-weight: 600; text-anchor: middle; }
+      .input-box { fill: #0b1120; stroke: #38bdf8; stroke-width: 1; rx: 4px; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="800" class="bg" />
+
+  <!-- Breadcrumb Header -->
+  <rect x="0" y="0" width="1200" height="50" fill="#0f172a" stroke="#334155" />
+  <text x="30" y="31" class="text-title">CAREER PROFILE  &gt;  HUMAN REVIEW QUEUE (HITL CHECKPOINT 1)</text>
+  <rect x="1010" y="14" width="160" height="24" fill="#78350f" stroke="#d97706" rx="4" />
+  <text x="1090" y="30" class="text-amber" text-anchor="middle">⚠️ 3 Facts Awaiting Action</text>
+
+  <!-- Left Summary / Instructions Panel -->
+  <rect x="30" y="70" width="300" height="700" class="panel" />
+  <text x="50" y="105" class="text-h2">Review Policy</text>
+  <text x="50" y="135" class="text-body" font-size="11px">CareerForge strictly enforces the Single</text>
+  <text x="50" y="155" class="text-body" font-size="11px">Source of Truth rule. The AI is never</text>
+  <text x="50" y="175" class="text-body" font-size="11px">permitted to auto-confirm low-confidence</text>
+  <text x="50" y="195" class="text-body" font-size="11px">facts or unresolved conflicts.</text>
+
+  <text x="50" y="240" class="text-h2">Review Actions</text>
+  <text x="50" y="270" class="text-green">• Confirm: Adds to verified profile</text>
+  <text x="50" y="295" class="text-accent">• Edit: Corrects fact then ratifies</text>
+  <text x="50" y="320" fill="#f87171" font-family="sans-serif" font-size="12px">• Reject: Permanently excludes claim</text>
+
+  <text x="50" y="380" class="text-h2">Session Audit</text>
+  <text x="50" y="410" class="text-body">Confirmed this session: 14</text>
+  <text x="50" y="435" class="text-body">Rejected this session: 1</text>
+  <text x="50" y="460" class="text-body">Remaining in queue: 3</text>
+
+  <!-- Right Review Items Column -->
+  <!-- Card 1: Ambiguous leadership vs assistance -->
+  <rect x="350" y="70" width="820" height="215" class="card-warning" />
+  <text x="375" y="100" class="text-title" fill="#fef08a">1. Role &amp; Contribution Claim (Confidence: 0.74)</text>
+  <text x="375" y="125" class="text-body">Source: <tspan fill="#38bdf8">alex_chen_intern_report.pdf</tspan> (Page 3)  |  Claim ID: EVI-2026-0042</text>
+  <text x="375" y="150" class="text-body">Raw Source Excerpt:</text>
+  <rect x="375" y="160" width="770" height="35" class="card" />
+  <text x="390" y="182" fill="#cbd5e1" font-family="monospace" font-size="11px">"Assisted senior engineers in evaluating Kafka consumer group rebalancing protocols..."</text>
+  
+  <text x="375" y="215" class="text-body">Extracted Claim: <tspan fill="#ffffff" font-weight="600">"Spearheaded Kafka event stream migration"</tspan> (Over-claimed contribution)</text>
+  
+  <rect x="800" y="245" width="100" height="26" class="btn-confirm" />
+  <text x="850" y="262" class="btn-text">Confirm</text>
+  
+  <rect x="915" y="245" width="115" height="26" class="btn-edit" />
+  <text x="972" y="262" class="btn-text">Edit &amp; Ratify</text>
+
+  <rect x="1045" y="245" width="100" height="26" class="btn-reject" />
+  <text x="1095" y="262" class="btn-text">Reject</text>
+
+  <!-- Card 2: Date Conflict -->
+  <rect x="350" y="305" width="820" height="215" class="card-warning" />
+  <text x="375" y="335" class="text-title" fill="#fef08a">2. Graduation Date Conflict Detected</text>
+  <text x="375" y="360" class="text-body">Conflict between two source documents  |  Entity: Education (B.Tech MIT Manipal)</text>
+  
+  <rect x="375" y="380" width="370" height="65" class="card" />
+  <text x="390" y="405" class="text-h2">Document A: resume_2024.pdf</text>
+  <text x="390" y="425" class="text-body">Stated Graduation: <tspan fill="#38bdf8" font-weight="600">June 2026</tspan></text>
+
+  <rect x="775" y="380" width="370" height="65" class="card" />
+  <text x="790" y="405" class="text-h2">Document B: transcript_2023.pdf</text>
+  <text x="790" y="425" class="text-body">Expected Completion: <tspan fill="#38bdf8" font-weight="600">May 2025</tspan></text>
+
+  <text x="375" y="475" class="text-body">Select the accurate verified date:</text>
+  <rect x="775" y="480" width="170" height="28" class="btn-confirm" />
+  <text x="860" y="498" class="btn-text">Choose June 2026</text>
+
+  <rect x="960" y="480" width="170" height="28" class="btn-confirm" />
+  <text x="1045" y="498" class="btn-text">Choose May 2025</text>
+
+  <!-- Card 3: Unverified Metric Claim -->
+  <rect x="350" y="540" width="820" height="215" class="card-warning" />
+  <text x="375" y="570" class="text-title" fill="#fef08a">3. Unbacked Quantitative Metric</text>
+  <text x="375" y="595" class="text-body">Source: project_summary.txt  |  Claim Type: Metric  |  Confidence: 0.62</text>
+  <text x="375" y="620" class="text-body">Extracted Claim: <tspan fill="#ffffff">"Achieved 99.99% uptime for payment service"</tspan></text>
+  <text x="375" y="645" class="text-body">Issue: Raw excerpt mentions "high availability in testing", but 99.99% is not in the source text.</text>
+
+  <rect x="800" y="700" width="100" height="26" class="btn-confirm" />
+  <text x="850" y="717" class="btn-text">Confirm</text>
+  
+  <rect x="915" y="700" width="115" height="26" class="btn-edit" />
+  <text x="972" y="717" class="btn-text">Edit &amp; Ratify</text>
+
+  <rect x="1045" y="700" width="100" height="26" class="btn-reject" />
+  <text x="1095" y="717" class="btn-text">Reject Metric</text>
+</svg>

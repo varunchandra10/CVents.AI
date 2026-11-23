@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="100%" height="100%">
+  <defs>
+    <style>
+      .bg { fill: #0b1120; }
+      .grid { stroke: #1e293b; stroke-width: 0.5; }
+      .node-idle { fill: #1e293b; stroke: #475569; stroke-width: 2; rx: 8px; }
+      .node-active { fill: #1e3a5f; stroke: #38bdf8; stroke-width: 2.5; rx: 8px; }
+      .node-pass { fill: #143520; stroke: #22c55e; stroke-width: 2; rx: 8px; }
+      .node-gate { fill: #3f220d; stroke: #f59e0b; stroke-width: 2.5; rx: 8px; }
+      .node-text { fill: #ffffff; font-family: -apple-system, sans-serif; font-size: 13px; font-weight: 700; text-anchor: middle; }
+      .node-sub { fill: #94a3b8; font-family: -apple-system, sans-serif; font-size: 10px; text-anchor: middle; }
+      .edge { stroke: #475569; stroke-width: 2; fill: none; }
+      .edge-active { stroke: #38bdf8; stroke-width: 2.5; fill: none; stroke-dasharray: 6,4; }
+      .edge-pass { stroke: #22c55e; stroke-width: 2; fill: none; }
+      .edge-loop { stroke: #f59e0b; stroke-width: 2; fill: none; stroke-dasharray: 4,4; }
+      .arrow { fill: #22c55e; }
+      .arrow-active { fill: #38bdf8; }
+      .arrow-loop { fill: #f59e0b; }
+      .text-title { fill: #f8fafc; font-family: -apple-system, sans-serif; font-size: 18px; font-weight: 700; }
+      .panel { fill: #0f172a; stroke: #334155; stroke-width: 1.5; rx: 8px; }
+      .detail-title { fill: #f1f5f9; font-family: -apple-system, sans-serif; font-size: 14px; font-weight: 600; }
+      .detail-body { fill: #94a3b8; font-family: -apple-system, sans-serif; font-size: 12px; }
+    </style>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" class="arrow" />
+    </marker>
+    <marker id="arrow-act" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" class="arrow-active" />
+    </marker>
+    <marker id="arrow-lp" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" class="arrow-loop" />
+    </marker>
+  </defs>
+
+  <rect width="1200" height="800" class="bg" />
+
+  <!-- Background Canvas Grid Lines -->
+  <pattern id="smallGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.8"/>
+  </pattern>
+  <rect width="1200" height="800" fill="url(#smallGrid)" />
+
+  <!-- Breadcrumb Header -->
+  <rect x="0" y="0" width="1200" height="50" fill="#0f172a" stroke="#334155" />
+  <text x="30" y="31" class="text-title">AGENT WORKSPACE  &gt;  WORKFLOW EXECUTION GRAPH (DAG)</text>
+  <rect x="940" y="14" width="230" height="24" fill="#0f172a" stroke="#38bdf8" rx="4" />
+  <text x="1055" y="30" fill="#38bdf8" font-family="sans-serif" font-size="12px" font-weight="600" text-anchor="middle">View: 2D DAG (Zero GPU Mode)</text>
+
+  <!-- DAG Flow Canvas (Top row: Intake -> Ingestion -> Extraction -> Curation) -->
+  <!-- Node 1: Ingestion -->
+  <rect x="50" y="100" width="140" height="70" class="node-pass" />
+  <text x="120" y="132" class="node-text">Ingestion</text>
+  <text x="120" y="152" class="node-sub">Armor Checked (42ms)</text>
+
+  <!-- Edge 1-2 -->
+  <line x1="190" y1="135" x2="240" y2="135" class="edge-pass" marker-end="url(#arrowhead)" />
+
+  <!-- Node 2: Extraction -->
+  <rect x="240" y="100" width="140" height="70" class="node-pass" />
+  <text x="310" y="132" class="node-text">Extraction</text>
+  <text x="310" y="152" class="node-sub">PyMuPDF (180ms)</text>
+
+  <!-- Edge 2-3 -->
+  <line x1="380" y1="135" x2="430" y2="135" class="edge-pass" marker-end="url(#arrowhead)" />
+
+  <!-- Node 3: Curation -->
+  <rect x="430" y="100" width="140" height="70" class="node-pass" />
+  <text x="500" y="132" class="node-text">Curation</text>
+  <text x="500" y="152" class="node-sub">Deduplicated (95ms)</text>
+
+  <!-- Edge 3-4 (Split to HITL Checkpoint 1) -->
+  <line x1="570" y1="135" x2="620" y2="135" class="edge-pass" marker-end="url(#arrowhead)" />
+
+  <!-- Node 4: HITL Checkpoint 1 -->
+  <rect x="620" y="100" width="160" height="70" class="node-pass" />
+  <text x="700" y="130" class="node-text">HITL Gate 1</text>
+  <text x="700" y="148" class="node-sub">Profile Facts Confirmed</text>
+  <text x="700" y="162" fill="#22c55e" font-family="sans-serif" font-size="9px" text-anchor="middle">✓ User Approved</text>
+
+  <!-- Edge to Job Analysis (Down & Across) -->
+  <line x1="780" y1="135" x2="840" y2="135" class="edge-pass" />
+  <line x1="840" y1="135" x2="840" y2="245" class="edge-pass" />
+  <line x1="840" y1="245" x2="190" y2="245" class="edge-pass" marker-end="url(#arrowhead)" />
+
+  <!-- Second Row: Job Parsing -> Matching -> Drafting -> Validation -->
+  <!-- Node 5: Job Parsing -->
+  <rect x="50" y="210" width="140" height="70" class="node-pass" />
+  <text x="120" y="242" class="node-text">Job Parsing</text>
+  <text x="120" y="262" class="node-sub">Specs Extracted (450ms)</text>
+
+  <!-- Edge 5-6 -->
+  <line x1="190" y1="245" x2="240" y2="245" class="edge-pass" marker-end="url(#arrowhead)" />
+
+  <!-- Node 6: Hybrid Matching -->
+  <rect x="240" y="210" width="140" height="70" class="node-pass" />
+  <text x="310" y="242" class="node-text">Hybrid Match</text>
+  <text x="310" y="262" class="node-sub">BM25 + Dense RRF</text>
+
+  <!-- Edge 6-7 -->
+  <line x1="380" y1="245" x2="430" y2="245" class="edge-pass" marker-end="url(#arrowhead)" />
+
+  <!-- Node 7: Resume Drafting -->
+  <rect x="430" y="210" width="140" height="70" class="node-pass" />
+  <text x="500" y="242" class="node-text">Resume Draft</text>
+  <text x="500" y="262" class="node-sub">SLM Synthesis (2.1s)</text>
+
+  <!-- Edge 7-8 -->
+  <line x1="570" y1="245" x2="620" y2="245" class="edge-pass" marker-end="url(#arrowhead)" />
+
+  <!-- Node 8: Post-Flight Validation -->
+  <rect x="620" y="210" width="160" height="70" class="node-pass" />
+  <text x="700" y="238" class="node-text">NLI &amp; ATS Linter</text>
+  <text x="700" y="254" class="node-sub">Cross-Encoder (320ms)</text>
+  <text x="700" y="268" fill="#22c55e" font-family="sans-serif" font-size="9px" text-anchor="middle">✓ P(entail) = 0.94</text>
+
+  <!-- Self-healing re-draft loop (dashed orange loop back to Drafting) -->
+  <path d="M 700 210 C 700 170, 500 170, 500 210" class="edge-loop" marker-end="url(#arrow-lp)" />
+  <text x="600" y="175" fill="#f59e0b" font-family="sans-serif" font-size="10px" text-anchor="middle">Re-draft Loop if P &lt; 0.85 (Max: 2)</text>
+
+  <!-- Edge 8-9 (To HITL Gate 2) -->
+  <line x1="780" y1="245" x2="830" y2="245" class="edge-pass" marker-end="url(#arrowhead)" />
+
+  <!-- Node 9: HITL Checkpoint 2 (ACTIVE WAITING NOW) -->
+  <rect x="830" y="205" width="170" height="80" class="node-gate" />
+  <text x="915" y="238" class="node-text" fill="#fef08a">HITL Gate 2</text>
+  <text x="915" y="256" class="node-sub">Document Sign-off</text>
+  <text x="915" y="272" fill="#fbbf24" font-family="sans-serif" font-size="11px" font-weight="700" text-anchor="middle">⚡ WAITING USER</text>
+
+  <!-- Edge 9-10 (To Compiling) -->
+  <line x1="1000" y1="245" x2="1050" y2="245" class="edge" marker-end="url(#arrowhead)" />
+
+  <!-- Node 10: Typst Compilation -->
+  <rect x="1050" y="210" width="120" height="70" class="node-idle" />
+  <text x="1110" y="242" class="node-text" fill="#94a3b8">Typst PDF</text>
+  <text x="1110" y="262" class="node-sub">Pending Sign-off</text>
+
+  <!-- Lower Section: Real-Time Node Telemetry Inspector -->
+  <rect x="50" y="320" width="1120" height="440" class="panel" />
+  <rect x="50" y="320" width="1120" height="35" fill="#1e293b" rx="8" />
+  <text x="70" y="343" class="detail-title">ACTIVE NODE INSPECTOR: HITL Gate 2 (Awaiting Human Approval)</text>
+  <text x="1000" y="343" fill="#38bdf8" font-family="monospace" font-size="11px">Run: RUN-2026-0001</text>
+
+  <!-- Left: Event Timeline Stream -->
+  <text x="70" y="385" class="detail-title">WebSocket Event Stream (Emitted by FastAPI State Engine)</text>
+  <rect x="70" y="400" width="550" height="330" fill="#0b1120" stroke="#1e293b" rx="6" />
+  
+  <text x="90" y="430" fill="#22c55e" font-family="monospace" font-size="11px">[11:00:02] STAGE_COMPLETED: ingestion (duration: 42ms)</text>
+  <text x="90" y="460" fill="#22c55e" font-family="monospace" font-size="11px">[11:00:05] STAGE_COMPLETED: extraction (tokens: 820)</text>
+  <text x="90" y="490" fill="#22c55e" font-family="monospace" font-size="11px">[11:00:08] HITL_REVIEW_COMPLETED: 3 claims confirmed by user</text>
+  <text x="90" y="520" fill="#22c55e" font-family="monospace" font-size="11px">[11:00:15] STAGE_COMPLETED: job_parsing (company: Starlight AI)</text>
+  <text x="90" y="550" fill="#22c55e" font-family="monospace" font-size="11px">[11:00:18] STAGE_COMPLETED: hybrid_matching (RRF fusion: 100% match)</text>
+  <text x="90" y="580" fill="#22c55e" font-family="monospace" font-size="11px">[11:00:26] STAGE_COMPLETED: resume_drafting (4 sections synthesized)</text>
+  <text x="90" y="610" fill="#22c55e" font-family="monospace" font-size="11px">[11:00:29] GUARDRAIL_PASSED: entailment_validation (min P = 0.92)</text>
+  <text x="90" y="640" fill="#22c55e" font-family="monospace" font-size="11px">[11:00:30] GUARDRAIL_PASSED: ats_text_extractability (100% extractable)</text>
+  <text x="90" y="675" fill="#f59e0b" font-family="monospace" font-size="11px" font-weight="700">&gt;&gt; [11:00:31] HITL_APPROVAL_REQUIRED: Paused for human sign-off</text>
+  <text x="90" y="705" fill="#94a3b8" font-family="monospace" font-size="11px">Elapsed time in current state: 02m 14s</text>
+
+  <!-- Right: Node Contract & Schema Payload Viewer -->
+  <text x="650" y="385" class="detail-title">Node Invariant Contracts &amp; Pydantic Schema</text>
+  <rect x="650" y="400" width="500" height="330" fill="#0b1120" stroke="#1e293b" rx="6" />
+
+  <text x="670" y="430" fill="#38bdf8" font-family="monospace" font-size="11px">Stage ID: document_approval</text>
+  <text x="670" y="455" class="detail-body">• Pre-condition: P(entailment) &gt;= 0.85 across ALL bullets</text>
+  <text x="670" y="475" class="detail-body">• Pre-condition: ATS linter ERROR count == 0</text>
+  <text x="670" y="495" class="detail-body">• Invariant: Document CANNOT export without explicit sign-off</text>
+  <text x="670" y="515" class="detail-body">• Output Payload: ResumePayload (RSM-2026-0001)</text>
+
+  <text x="670" y="555" fill="#f1f5f9" font-family="sans-serif" font-size="12px" font-weight="600">Active Stage Controls:</text>
+  <rect x="670" y="575" width="220" height="34" fill="#0284c7" rx="5" />
+  <text x="780" y="597" fill="#ffffff" font-family="sans-serif" font-size="11px" font-weight="600" text-anchor="middle">Open Resume Studio Preview</text>
+
+  <rect x="910" y="575" width="120" height="34" fill="#7f1d1d" rx="5" />
+  <text x="970" y="597" fill="#ffffff" font-family="sans-serif" font-size="11px" font-weight="600" text-anchor="middle">Cancel Workflow</text>
+
+  <text x="670" y="640" class="detail-body">Tauri Sidecar Health: 127.0.0.1:8000 (PID: 14820) [Healthy]</text>
+  <text x="670" y="660" class="detail-body">GPU Memory: 4.8 GB / 8.0 GB (Headroom: 3.2 GB preserved)</text>
+  <text x="670" y="680" class="detail-body">Inference Concurrency: 1 model mutex lock active</text>
+</svg>

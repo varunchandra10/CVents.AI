@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CareerForge AI — UI Wireframes Gallery (Acceptance Gate 0.5)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1120; color: #f8fafc; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    header { background: #0f172a; border-bottom: 1px solid #334155; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { font-size: 18px; font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 8px; }
+    header .badge { background: #14532d; color: #4ade80; border: 1px solid #22c55e; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+    nav { background: #1e293b; border-bottom: 1px solid #334155; display: flex; padding: 0 16px; gap: 4px; }
+    nav button { background: none; border: none; color: #94a3b8; padding: 12px 18px; font-size: 13px; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; }
+    nav button:hover { color: #f1f5f9; background: #0f172a; }
+    nav button.active { color: #38bdf8; border-bottom-color: #38bdf8; background: #0f172a; }
+    main { flex: 1; display: flex; overflow: hidden; position: relative; }
+    .viewer { flex: 1; display: flex; justify-content: center; align-items: center; padding: 20px; overflow: auto; background: #020617; }
+    .viewer img, .viewer object { max-width: 100%; max-height: 100%; box-shadow: 0 20px 40px rgba(0,0,0,0.6); border-radius: 8px; }
+    .sidebar { width: 340px; background: #0f172a; border-left: 1px solid #334155; padding: 20px; overflow-y: auto; font-size: 13px; }
+    .sidebar h2 { font-size: 15px; font-weight: 700; margin-bottom: 10px; color: #f1f5f9; }
+    .sidebar p { color: #94a3b8; line-height: 1.5; margin-bottom: 16px; font-size: 12px; }
+    .sidebar ul { list-style: none; margin-bottom: 20px; }
+    .sidebar li { margin-bottom: 8px; color: #cbd5e1; display: flex; gap: 8px; font-size: 12px; }
+    .sidebar li strong { color: #38bdf8; }
+    .callout { background: #1e293b; border-left: 3px solid #38bdf8; padding: 12px; border-radius: 0 4px 4px 0; margin-bottom: 16px; font-size: 11px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CareerForge AI <span>| UI Wireframes Gallery</span></h1>
+    <div class="badge">Acceptance Gate 0.5 Verified</div>
+  </header>
+  <nav id="tabs">
+    <button class="active" onclick="switchTab(0)">1. Overview Dashboard</button>
+    <button onclick="switchTab(1)">2. Review Queue (HITL 1)</button>
+    <button onclick="switchTab(2)">3. Job Match Report</button>
+    <button onclick="switchTab(3)">4. Resume Studio & Approval (HITL 2)</button>
+    <button onclick="switchTab(4)">5. 2D DAG Workspace</button>
+  </nav>
+  <main>
+    <div class="viewer">
+      <object id="svgViewer" type="image/svg+xml" data="overview_dashboard.svg" style="width: 100%; height: 100%;"></object>
+    </div>
+    <div class="sidebar" id="sidebar">
+      <!-- Injected by script -->
+    </div>
+  </main>
+
+  <script>
+    const screens = [
+      {
+        svg: "overview_dashboard.svg",
+        title: "Overview Dashboard & Shell",
+        desc: "The primary landing screen. Shows profile completeness, pending human reviews, active state engine status, application pipeline numbers, and embedded xterm.js terminal.",
+        components: [
+          "<strong>Header:</strong> Shows active local model, Ollama health, profile revision.",
+          "<strong>Profile Health Card:</strong> 78% completeness with 1-click CTA to review queue.",
+          "<strong>State Engine Monitor:</strong> Active run telemetry and token counts.",
+          "<strong>Vault Table:</strong> List of cryptographically sealed artifacts.",
+          "<strong>Embedded Terminal:</strong> AST-parsed command console running xterm.js."
+        ],
+        guardrail: "Localhost binding only; zero outbound connections; model loaded directly via Ollama."
+      },
+      {
+        svg: "profile_review_queue.svg",
+        title: "Human Review Queue (HITL Gate 1)",
+        desc: "Where extracted facts with confidence < 0.85, ambiguous claims, or cross-document date conflicts are quarantined before being accepted into the verified profile.",
+        components: [
+          "<strong>Raw Source Citations:</strong> Verbatim excerpts with source file and page numbers.",
+          "<strong>Contribution Discrepancy:</strong> Flags when extracted claim over-claims individual responsibility.",
+          "<strong>Date Conflict Resolver:</strong> Side-by-side comparison of conflicting documents.",
+          "<strong>Actions:</strong> Confirm, Edit & Ratify, or Permanently Reject."
+        ],
+        guardrail: "Core Axiom 1: No unverified fact can auto-promote to USER_CONFIRMED without human input."
+      },
+      {
+        svg: "job_match_report.svg",
+        title: "Job Match Report & Gap Analysis",
+        desc: "Output of the hybrid retrieval (BM25 + dense vectors) engine. Evaluates mandatory skills, preferred tools, and ATS keywords against verified profile facts.",
+        components: [
+          "<strong>Mandatory Coverage:</strong> 100% verified coverage across mandatory skills.",
+          "<strong>Evidence Links:</strong> Every direct match cites an atomic EvidenceNode ID.",
+          "<strong>Genuine Gap Analysis:</strong> Uncovered skills (e.g. Kubernetes) are cleanly identified without hallucinated claims.",
+          "<strong>Tailoring Recommendations:</strong> Actionable positioning advice for the Resume Writer."
+        ],
+        guardrail: "Hard Qualification Filter: Mandatory gaps cannot be converted to matches by high vector similarity."
+      },
+      {
+        svg: "resume_studio_approval.svg",
+        title: "Resume Studio & Sign-Off (HITL Gate 2)",
+        desc: "Displays the Typst-compiled PDF preview alongside the NLI claim entailment audit report. Requires explicit human sign-off before export.",
+        components: [
+          "<strong>Document Preview:</strong> Publication-grade vector PDF rendered in 48ms.",
+          "<strong>Claim Audit Table:</strong> Every bullet point maps to an exact EvidenceNode citation.",
+          "<strong>NLI Groundedness:</strong> 100% of claims verified with P(entailment) >= 0.92.",
+          "<strong>Approval Sign-off:</strong> Cryptographically seals the artifact in the local vault."
+        ],
+        guardrail: "Zero-Hallucination Gate: Cannot export PDF if any unverified metric or claim is detected."
+      },
+      {
+        svg: "dag_workspace.svg",
+        title: "2D DAG Workflow Workspace (React Flow)",
+        desc: "Interactive visual state-machine graph driven by real-time WebSocket events from the FastAPI backend. Zero GPU overhead.",
+        components: [
+          "<strong>Live Stage Nodes:</strong> Color-coded execution status with exact node latencies.",
+          "<strong>Re-draft Loop:</strong> Visual loop back to Drafting if validation detects claim issues.",
+          "<strong>Node Inspector:</strong> Emits structured JSON events without leaking PII.",
+          "<strong>Stage Controls:</strong> Pause, inspect, or cancel active workflows."
+        ],
+        guardrail: "UI state is strictly event-driven. The interface never guesses completion from animation timers."
+      }
+    ];
+
+    function switchTab(index) {
+      document.querySelectorAll('#tabs button').forEach((btn, i) => {
+        btn.classList.toggle('active', i === index);
+      });
+      const data = screens[index];
+      document.getElementById('svgViewer').data = data.svg;
+      
+      let html = `<h2>${data.title}</h2><p>${data.desc}</p><h2>Key Components & Interactions</h2><ul>`;
+      data.components.forEach(c => html += `<li>${c}</li>`);
+      html += `</ul><div class="callout"><strong>Security & Guardrail Invariant:</strong><br>${data.guardrail}</div>`;
+      document.getElementById('sidebar').innerHTML = html;
+    }
+
+    // Init first tab
+    switchTab(0);
+  </script>
+</body>
+</html>
