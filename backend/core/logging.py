@@ -146,6 +146,25 @@ def setup_logging(
     return root_logger
 
 
-def get_logger(name: str = "cvents") -> logging.Logger:
-    """Convenience getter for a named logger under the cvents hierarchy."""
-    return logging.getLogger(f"cvents.{name}")
+class StructuredLoggerAdapter(logging.LoggerAdapter):
+    """
+    Adapter enabling structured key=value keyword logging on standard library Loggers.
+    Packs arbitrary kwargs into `extra['metadata']` for JSONLogFormatter and PII filtering.
+    """
+
+    def process(self, msg: Any, kwargs: Any) -> tuple[Any, Any]:
+        extra = kwargs.setdefault("extra", {})
+        metadata = extra.setdefault("metadata", {})
+
+        reserved = {"exc_info", "stack_info", "stacklevel", "extra"}
+        custom_keys = [k for k in kwargs if k not in reserved]
+        for k in custom_keys:
+            metadata[k] = kwargs.pop(k)
+
+        return msg, kwargs
+
+
+def get_logger(name: str = "cvents") -> logging.LoggerAdapter:
+    """Convenience getter for a structured logger under the cvents hierarchy."""
+    base_logger = logging.getLogger(f"cvents.{name}")
+    return StructuredLoggerAdapter(base_logger, {})
