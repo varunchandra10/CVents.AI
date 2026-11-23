@@ -38,18 +38,34 @@ class GuardrailError(AppError):
         message: str,
         code: str = "GUARDRAIL_VIOLATION",
         details: Optional[Dict[str, Any]] = None,
+        status_code: int = 422,
     ) -> None:
-        super().__init__(message=message, code=code, status_code=422, details=details)
+        super().__init__(message=message, code=code, status_code=status_code, details=details)
 
 
 class IngestionArmorError(GuardrailError):
     """Raised when File Ingestion Armor blocks a hostile, oversized, or malicious file."""
 
-    def __init__(self, message: str, reason: str) -> None:
+    def __init__(self, message: str, reason: str, details: Optional[Dict[str, Any]] = None) -> None:
+        merged_details = {"rejection_reason": reason}
+        if details:
+            merged_details.update(details)
         super().__init__(
             message=message,
             code=f"ARMOR_REJECTED_{reason.upper()}",
-            details={"rejection_reason": reason},
+            details=merged_details,
+        )
+
+
+class PathTraversalError(GuardrailError):
+    """Raised when a file path contains illegal traversal attempts (e.g. '../')."""
+
+    def __init__(self, message: str = "Path traversal attempt detected.", path: str = "") -> None:
+        super().__init__(
+            message=message,
+            code="PATH_TRAVERSAL_DETECTED",
+            details={"path": path},
+            status_code=400,
         )
 
 
