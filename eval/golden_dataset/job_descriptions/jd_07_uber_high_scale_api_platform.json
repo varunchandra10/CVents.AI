@@ -1,0 +1,8 @@
+{
+  "id": "JD-07",
+  "company": "Uber",
+  "role": "Senior Staff API Gateway Architect",
+  "seniority": "Senior Staff",
+  "target_skills": ["TypeScript", "GraphQL", "Node.js", "API Gateways", "Distributed Tracing", "gRPC"],
+  "raw_text": "Uber is looking for a Senior Staff API Gateway Architect to own our unified GraphQL edge gateway. Requirements: Demonstrated experience scaling federated GraphQL architectures to tens of thousands of requests per second, expertise with AST query planning, DataLoader caching, and request deduplication. Deep experience with distributed tracing (OpenTelemetry) across heterogeneous microservice backends."
+}

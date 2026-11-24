@@ -1,0 +1,8 @@
+{
+  "id": "JD-06",
+  "company": "Cockroach Labs",
+  "role": "Distributed Database Storage Engine Architect",
+  "seniority": "Staff / Architect",
+  "target_skills": ["Go", "LSM-Tree", "SSTable", "WAL", "Storage Engines", "Concurrency"],
+  "raw_text": "Cockroach Labs is seeking a Storage Engine Architect to design next-generation embedded key-value persistence. Requirements: Deep understanding of Log-Structured Merge (LSM) trees, Write-Ahead Logs (WAL), and compaction algorithms. Proven experience writing high-performance multi-threaded Go or C++ code, tuning block Bloom filters, and handling low-level POSIX filesystem calls and crash-consistency guarantees."
+}

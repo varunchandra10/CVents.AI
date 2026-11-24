@@ -1,0 +1,8 @@
+{
+  "id": "JD-08",
+  "company": "Airbnb",
+  "role": "Staff Kubernetes Platform & Autoscaling Engineer",
+  "seniority": "Staff",
+  "target_skills": ["Go", "Kubernetes", "CRD", "Prometheus", "Autoscaling", "Cloud Infrastructure"],
+  "raw_text": "Airbnb is seeking a Staff Kubernetes Platform Engineer to design custom control planes and autoscaling operators for our global compute fleet. Requirements: Deep expertise developing Kubernetes Custom Resource Definitions and controllers in Go with controller-runtime, integrating predictive scaling with Prometheus metrics, and mitigating thundering-herd scale-out events across multi-tenant production clusters."
+}

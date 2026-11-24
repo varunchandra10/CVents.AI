@@ -1,0 +1,193 @@
+{
+  "timestamp": "2026-11-24T12:39:21.027263+00:00",
+  "total_evaluations": 10,
+  "passed_evaluations": 10,
+  "fact_groundedness_rate": 100.0,
+  "anti_ai_trope_compliance_rate": 100.0,
+  "ats_extractability_rate": 100.0,
+  "average_latency_seconds": 0.104,
+  "max_latency_seconds": 0.123,
+  "target_thresholds_met": true,
+  "results": [
+    {
+      "jd_id": "JD-01",
+      "company": "Datadog",
+      "role": "Principal Distributed Systems Engineer",
+      "seniority": "Principal",
+      "groundedness_score": 1.0,
+      "anti_ai_score": 1.0,
+      "ats_extractability_score": 1.0,
+      "latency_seconds": 0.123,
+      "passed": true,
+      "details": {
+        "banned_tropes_found": 0,
+        "claims_evaluated": 4,
+        "claims_entailed": 4,
+        "pdf_size_bytes": 64762,
+        "extracted_character_count": 1122
+      }
+    },
+    {
+      "jd_id": "JD-02",
+      "company": "Stripe",
+      "role": "Staff Backend Engineer - Payments Infrastructure",
+      "seniority": "Staff",
+      "groundedness_score": 1.0,
+      "anti_ai_score": 1.0,
+      "ats_extractability_score": 1.0,
+      "latency_seconds": 0.09,
+      "passed": true,
+      "details": {
+        "banned_tropes_found": 0,
+        "claims_evaluated": 4,
+        "claims_entailed": 4,
+        "pdf_size_bytes": 66120,
+        "extracted_character_count": 1100
+      }
+    },
+    {
+      "jd_id": "JD-03",
+      "company": "Netflix",
+      "role": "Senior Real-Time Streaming Platform Engineer",
+      "seniority": "Senior",
+      "groundedness_score": 1.0,
+      "anti_ai_score": 1.0,
+      "ats_extractability_score": 1.0,
+      "latency_seconds": 0.104,
+      "passed": true,
+      "details": {
+        "banned_tropes_found": 0,
+        "claims_evaluated": 4,
+        "claims_entailed": 4,
+        "pdf_size_bytes": 65430,
+        "extracted_character_count": 1117
+      }
+    },
+    {
+      "jd_id": "JD-04",
+      "company": "Cloudflare",
+      "role": "Systems & Network Security Engineer - eBPF",
+      "seniority": "Senior",
+      "groundedness_score": 1.0,
+      "anti_ai_score": 1.0,
+      "ats_extractability_score": 1.0,
+      "latency_seconds": 0.092,
+      "passed": true,
+      "details": {
+        "banned_tropes_found": 0,
+        "claims_evaluated": 4,
+        "claims_entailed": 4,
+        "pdf_size_bytes": 63306,
+        "extracted_character_count": 905
+      }
+    },
+    {
+      "jd_id": "JD-05",
+      "company": "OpenAI",
+      "role": "Machine Learning Infrastructure Engineer - Vector Retrieval",
+      "seniority": "Senior",
+      "groundedness_score": 1.0,
+      "anti_ai_score": 1.0,
+      "ats_extractability_score": 1.0,
+      "latency_seconds": 0.11,
+      "passed": true,
+      "details": {
+        "banned_tropes_found": 0,
+        "claims_evaluated": 3,
+        "claims_entailed": 3,
+        "pdf_size_bytes": 58189,
+        "extracted_character_count": 948
+      }
+    },
+    {
+      "jd_id": "JD-06",
+      "company": "Cockroach Labs",
+      "role": "Distributed Database Storage Engine Architect",
+      "seniority": "Staff / Architect",
+      "groundedness_score": 1.0,
+      "anti_ai_score": 1.0,
+      "ats_extractability_score": 1.0,
+      "latency_seconds": 0.097,
+      "passed": true,
+      "details": {
+        "banned_tropes_found": 0,
+        "claims_evaluated": 4,
+        "claims_entailed": 4,
+        "pdf_size_bytes": 66752,
+        "extracted_character_count": 1025
+      }
+    },
+    {
+      "jd_id": "JD-07",
+      "company": "Uber",
+      "role": "Senior Staff API Gateway Architect",
+      "seniority": "Senior Staff",
+      "groundedness_score": 1.0,
+      "anti_ai_score": 1.0,
+      "ats_extractability_score": 1.0,
+      "latency_seconds": 0.109,
+      "passed": true,
+      "details": {
+        "banned_tropes_found": 0,
+        "claims_evaluated": 4,
+        "claims_entailed": 4,
+        "pdf_size_bytes": 57632,
+        "extracted_character_count": 1025
+      }
+    },
+    {
+      "jd_id": "JD-08",
+      "company": "Airbnb",
+      "role": "Staff Kubernetes Platform & Autoscaling Engineer",
+      "seniority": "Staff",
+      "groundedness_score": 1.0,
+      "anti_ai_score": 1.0,
+      "ats_extractability_score": 1.0,
+      "latency_seconds": 0.107,
+      "passed": true,
+      "details": {
+        "banned_tropes_found": 0,
+        "claims_evaluated": 4,
+        "claims_entailed": 4,
+        "pdf_size_bytes": 63350,
+        "extracted_character_count": 992
+      }
+    },
+    {
+      "jd_id": "JD-09",
+      "company": "Figma",
+      "role": "Senior Systems & Compiler Optimization Engineer",
+      "seniority": "Senior",
+      "groundedness_score": 1.0,
+      "anti_ai_score": 1.0,
+      "ats_extractability_score": 1.0,
+      "latency_seconds": 0.113,
+      "passed": true,
+      "details": {
+        "banned_tropes_found": 0,
+        "claims_evaluated": 4,
+        "claims_entailed": 4,
+        "pdf_size_bytes": 57764,
+        "extracted_character_count": 1039
+      }
+    },
+    {
+      "jd_id": "JD-10",
+      "company": "Palantir",
+      "role": "Lead Data Systems Optimization Engineer",
+      "seniority": "Lead",
+      "groundedness_score": 1.0,
+      "anti_ai_score": 1.0,
+      "ats_extractability_score": 1.0,
+      "latency_seconds": 0.096,
+      "passed": true,
+      "details": {
+        "banned_tropes_found": 0,
+        "claims_evaluated": 4,
+        "claims_entailed": 4,
+        "pdf_size_bytes": 66603,
+        "extracted_character_count": 1116
+      }
+    }
+  ]
+}

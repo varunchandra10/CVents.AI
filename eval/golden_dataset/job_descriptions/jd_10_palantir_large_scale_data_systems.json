@@ -1,0 +1,8 @@
+{
+  "id": "JD-10",
+  "company": "Palantir",
+  "role": "Lead Data Systems Optimization Engineer",
+  "seniority": "Lead",
+  "target_skills": ["Go", "SQL", "Database Optimization", "Data Streaming", "PostgreSQL", "Kafka"],
+  "raw_text": "Palantir is seeking a Lead Data Systems Optimization Engineer to scale our analytical data platforms. Requirements: 6+ years experience architecting high-throughput data processing systems. Mastery of SQL query tuning, partitioning, and indexing across multi-terabyte datasets. Experience integrating distributed streaming pipelines (Kafka) with relational backends, and designing high-reliability data synchronization workflows."
+}

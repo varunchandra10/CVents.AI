@@ -1,0 +1,8 @@
+{
+  "id": "JD-09",
+  "company": "Figma",
+  "role": "Senior Systems & Compiler Optimization Engineer",
+  "seniority": "Senior",
+  "target_skills": ["C++", "Compilers", "JIT", "LLVM", "Garbage Collection", "Performance Optimization"],
+  "raw_text": "Figma is hiring a Systems & Compiler Optimization Engineer to build lightning-fast execution runtimes. Requirements: Mastery of modern C++, experience with compiler architectures, LLVM code generation, and JIT compilation techniques. Proven ability to design memory allocators, register allocation algorithms, and low-pause garbage collection routines for interactive real-time applications."
+}

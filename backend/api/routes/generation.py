@@ -225,7 +225,12 @@ async def export_resume_pdf(
 ) -> Response:
     """Compiles single-column Typst PDF from ResumePayload."""
     try:
-        pdf_bytes = renderer.compile_resume_pdf(payload)
+        import tempfile
+        typst_source = renderer.render_resume_typst(payload)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
+            out_pdf = Path(tmpdir) / "resume.pdf"
+            compiled_path, _ = renderer.compile_to_pdf(typst_source, out_pdf)
+            pdf_bytes = compiled_path.read_bytes()
         return Response(
             content=pdf_bytes,
             media_type="application/pdf",
