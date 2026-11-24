@@ -1,0 +1,53 @@
+// CareerForge AI — ATS Single-Column Typst Cover Letter Template
+#set page(
+  paper: "us-letter",
+  margin: (x: 2.0cm, top: 2.0cm, bottom: 2.0cm),
+)
+
+#set text(
+  font: ("Liberation Sans", "Arial", "Helvetica"),
+  size: 10.5pt,
+  fill: rgb("#111827"),
+)
+
+#set par(justify: true, leading: 0.75em)
+
+// Header
+#align(left)[
+  #text(weight: "bold", size: 16pt)[{{ candidate_name }}] \
+  #text(size: 9.5pt, fill: rgb("#4b5563"))[
+    #link("mailto:{{ candidate_email }}")[#text("{{ candidate_email }}")]
+  ]
+]
+
+#v(1.0em)
+#line(length: 100%, stroke: 0.5pt + rgb("#d1d5db"))
+#v(1.0em)
+
+#text(size: 10pt)[
+  #datetime.today().display("[month repr:long] [day], [year]") \ \
+  *To:* {{ hiring_manager_name }} \
+  *Company:* {{ company_name }} \
+  *Subject:* Application for {{ role_title }} \
+]
+
+#v(1.2em)
+
+Dear {{ hiring_manager_name }},
+
+#v(0.8em)
+
+{{ opening_paragraph }}
+
+#v(0.8em)
+
+{{ body_paragraph }}
+
+#v(0.8em)
+
+{{ closing_paragraph }}
+
+#v(1.5em)
+
+Sincerely, \ \
+*{{ candidate_name }}*

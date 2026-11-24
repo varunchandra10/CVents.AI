@@ -198,7 +198,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 ---
 
 ## Phase 4 — Non-AI Technical Resume & Cover Letter Generation Engine
-**Status:** `IN PROGRESS` on `feat/phase-4-Non-AI` (132 unit & integration tests passing)
+**Status:** `COMPLETE` on `feat/phase-4-Non-AI` (141 unit & integration tests passing)
 
 **Goal:** Generate deeply technical, ATS-optimized, natural human-sounding resumes and cover letters strictly grounded in candidate project evidence.
 
@@ -222,7 +222,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
   - `backend/generation/anti_ai_linter.py`
   - `config/banned_ai_tropes.yml`
 
-### 4.3 — Tailored Technical Cover Letter Generator
+### 4.3 — Tailored Technical Cover Letter Generator (`COMPLETE`)
 - Crafts a focused, 3-to-4 paragraph technical cover letter:
   - **Opening:** Specific hook connecting the candidate's engineering background to the company's technical mission.
   - **Body Paragraph 1:** Deep dive into the most relevant project from `projects/*.md` showing how architectural choices directly solve the company's challenges.
@@ -233,7 +233,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
   - `backend/generation/cover_letter_generator.py`
   - `backend/generation/prompts/draft_cover_letter.j2`
 
-### 4.4 — ATS-Friendly Multi-Format Exporter
+### 4.4 — ATS-Friendly Multi-Format Exporter (`COMPLETE`)
 - Produces clean, ATS-parseable outputs:
   1. **Clean Markdown:** Raw text format, pristine readability.
   2. **Typst PDF:** Compiles to professional 1-page PDF using Typst CLI binary (no tabular traps, standard single-column text stream).
@@ -244,10 +244,11 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
   - `backend/generation/templates/`
 
 **Acceptance Gate Phase 4:**
-- Generated resume passes anti-AI linter with 0 banned tropes.
-- Every single bullet point includes a valid `evidence_id` tracing back to `projects/*.md`.
-- Typst compiler produces an ATS-grade single-column PDF in under 500ms.
-- 100% of text in compiled PDF is extractable via standard text extractors (`pdfminer.six`).
+- [x] Generated resume passes anti-AI linter with 0 banned tropes.
+- [x] Every single bullet point includes a valid `evidence_id` tracing back to `projects/*.md`.
+- [x] Typst compiler produces an ATS-grade single-column PDF in under 500ms.
+- [x] 100% of text in compiled PDF is extractable via standard text extractors (`pymupdf`).
+- [x] 100% of Phase 4 tests pass (141 tests passing repository-wide).
 
 ---
 

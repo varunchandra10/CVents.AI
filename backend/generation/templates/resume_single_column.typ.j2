@@ -1,0 +1,59 @@
+// CareerForge AI — ATS Single-Column Typst Resume Template
+// Single-column linear text stream: 100% extractable by ATS parsers with 0 tabular traps.
+
+#set page(
+  paper: "us-letter",
+  margin: (x: 1.5cm, top: 1.5cm, bottom: 1.5cm),
+)
+
+#set text(
+  font: ("Liberation Sans", "Arial", "Helvetica"),
+  size: 10pt,
+  fill: rgb("#111827"),
+)
+
+#set par(justify: true, leading: 0.65em)
+
+// Style top-level section headings with full-width rule
+#show heading.where(level: 1): it => block(
+  above: 1.2em,
+  below: 0.6em,
+  stack(
+    spacing: 0.3em,
+    text(weight: "bold", size: 11.5pt, upper(it.body)),
+    line(length: 100%, stroke: 0.6pt + rgb("#9ca3af")),
+  )
+)
+
+// Header
+#align(center)[
+  #text(weight: "bold", size: 18pt)[{{ candidate_name }}] \
+  #v(0.2em)
+  #text(size: 9.5pt, fill: rgb("#4b5563"))[
+    #link("mailto:" + "{{ candidate_email }}")[#text("{{ candidate_email }}")]
+    {% if candidate_phone %} | {{ candidate_phone }}{% endif %}
+    {% if candidate_location %} | {{ candidate_location }}{% endif %}
+    {% if candidate_github %} | #link("{{ candidate_github }}")[GitHub]{% endif %}
+    {% if candidate_linkedin %} | #link("{{ candidate_linkedin }}")[LinkedIn]{% endif %}
+  ]
+]
+
+#v(0.5em)
+
+{% if professional_summary %}
+= Professional Summary
+{{ professional_summary }}
+{% endif %}
+
+{% for section in sections %}
+= {{ section.section_name }}
+
+{% if section.free_text %}
+{{ section.free_text }}
+{% endif %}
+
+{% for bullet in section.bullets %}
+- {{ bullet.text }}
+{% endfor %}
+
+{% endfor %}

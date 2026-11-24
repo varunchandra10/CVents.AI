@@ -1,0 +1,19 @@
+# {{ candidate_name }}
+{{ candidate_email }}{% if candidate_phone %} | {{ candidate_phone }}{% endif %}{% if candidate_location %} | {{ candidate_location }}{% endif %}{% if candidate_github %} | [GitHub]({{ candidate_github }}){% endif %}{% if candidate_linkedin %} | [LinkedIn]({{ candidate_linkedin }}){% endif %}
+
+{% if professional_summary %}
+## Professional Summary
+{{ professional_summary }}
+
+{% endif %}
+{% for section in sections %}
+## {{ section.section_name }}
+{% if section.free_text %}
+{{ section.free_text }}
+
+{% endif %}
+{% for bullet in section.bullets %}
+- {{ bullet.text }}
+{% endfor %}
+
+{% endfor %}
