@@ -1,0 +1,228 @@
+"""
+terminal.py — CVents.AI
+Interactive In-App Terminal WebSocket & Execution Handler.
+Path: /ws/terminal
+Allows local shell execution (PowerShell / cmd on Windows, bash / sh on POSIX),
+dependency management, Ollama queries, and local diagnostic testing directly from the desktop UI.
+"""
+
+import asyncio
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect, status
+from pydantic import BaseModel, Field
+
+from backend.core.config import Settings, get_settings
+from backend.core.logging import get_logger
+from backend.core.security import verify_session_token
+
+router = APIRouter(tags=["terminal"])
+logger = get_logger("cvents.api.terminal")
+
+# Project workspace root
+WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
+
+
+class TerminalExecRequest(BaseModel):
+    command: str = Field(..., min_length=1, max_length=2000, description="Shell command to execute.")
+    cwd: Optional[str] = Field(None, description="Optional working directory within workspace.")
+
+
+class TerminalExecResponse(BaseModel):
+    command: str
+    exit_code: int
+    stdout: str
+    stderr: str
+    duration_ms: float
+
+
+@router.post("/api/terminal/exec", response_model=TerminalExecResponse)
+async def execute_command(
+    request: Request,
+    body: TerminalExecRequest,
+) -> TerminalExecResponse:
+    """
+    Executes a one-off shell command locally inside the workspace environment.
+    Guarded by local loopback restrictions and session authentication.
+    """
+    import time
+    active_settings: Settings = getattr(request.app.state, "settings", None) or get_settings()
+
+    target_dir = WORKSPACE_ROOT
+    if body.cwd:
+        candidate = (WORKSPACE_ROOT / body.cwd).resolve()
+        if WORKSPACE_ROOT in candidate.parents or candidate == WORKSPACE_ROOT:
+            target_dir = candidate
+
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+
+    start_time = time.perf_counter()
+    try:
+        if sys.platform == "win32":
+            proc = await asyncio.create_subprocess_shell(
+                body.command,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=str(target_dir),
+                env=env,
+            )
+        else:
+            proc = await asyncio.create_subprocess_shell(
+                body.command,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=str(target_dir),
+                env=env,
+                executable="/bin/bash",
+            )
+
+        stdout_bytes, stderr_bytes = await asyncio.wait_for(proc.communicate(), timeout=30.0)
+        duration_ms = (time.perf_counter() - start_time) * 1000.0
+
+        return TerminalExecResponse(
+            command=body.command,
+            exit_code=proc.returncode if proc.returncode is not None else -1,
+            stdout=stdout_bytes.decode("utf-8", errors="replace"),
+            stderr=stderr_bytes.decode("utf-8", errors="replace"),
+            duration_ms=round(duration_ms, 2),
+        )
+    except asyncio.TimeoutError:
+        raise HTTPException(
+            status_code=status.HTTP_408_REQUEST_TIMEOUT,
+            detail="Command timed out after 30 seconds.",
+        )
+    except Exception as exc:
+        logger.error("terminal_exec_failed", command=body.command, error=str(exc))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Execution error: {exc}",
+        )
+
+
+@router.websocket("/ws/terminal")
+async def terminal_websocket_endpoint(websocket: WebSocket) -> None:
+    """
+    Bidirectional interactive terminal stream.
+    Connects frontend xterm.js directly to a local shell process.
+    """
+    settings: Settings = getattr(websocket.app.state, "settings", None) or get_settings()
+    expected_token = settings.session_token
+
+    # Verify session authentication token
+    if expected_token:
+        token = websocket.query_params.get("token") or websocket.headers.get("X-Session-Token")
+        if not token or not verify_session_token(token, expected_token):
+            logger.warning("terminal_websocket_auth_failed")
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+
+    await websocket.accept()
+
+    # Determine default shell binary for platform
+    env = os.environ.copy()
+    env["TERM"] = "xterm-256color"
+    env["PYTHONUNBUFFERED"] = "1"
+
+    if sys.platform == "win32":
+        shell_binary = "powershell.exe"
+        shell_args = ["-NoLogo", "-NoExit", "-ExecutionPolicy", "Bypass"]
+    else:
+        shell_binary = os.environ.get("SHELL", "/bin/bash")
+        shell_args = ["-i"]
+
+    try:
+        process = await asyncio.create_subprocess_exec(
+            shell_binary,
+            *shell_args,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            cwd=str(WORKSPACE_ROOT),
+            env=env,
+        )
+    except Exception as exc:
+        logger.error("failed_to_spawn_shell", error=str(exc))
+        await websocket.send_text(f"\r\n[Terminal Error: Failed to spawn {shell_binary}: {exc}]\r\n")
+        await websocket.close()
+        return
+
+    # Initial welcome header banner
+    banner = (
+        "\r\n\x1b[1;36m=== CVents.AI In-App Terminal [Air-Gapped Local Session] ===\x1b[0m\r\n"
+        f"\x1b[90mWorkspace: {WORKSPACE_ROOT}\x1b[0m\r\n"
+        "\x1b[90mCommands: pip install ..., ollama list, python -m pytest tests -q, etc.\x1b[0m\r\n\r\n"
+    )
+    await websocket.send_text(banner)
+
+    # Output pump: reads shell stdout and transmits to WebSocket client
+    async def output_pump() -> None:
+        try:
+            assert process.stdout is not None
+            while True:
+                chunk = await process.stdout.read(1024)
+                if not chunk:
+                    break
+                text = chunk.decode("utf-8", errors="replace")
+                await websocket.send_text(text)
+        except (asyncio.CancelledError, WebSocketDisconnect):
+            pass
+        except Exception as e:
+            logger.debug("output_pump_closed", error=str(e))
+
+    # Input pump: receives user input from xterm.js and writes to shell stdin
+    async def input_pump() -> None:
+        try:
+            assert process.stdin is not None
+            while True:
+                msg = await websocket.receive_text()
+                # Support both raw string inputs and JSON packets
+                try:
+                    parsed = json.loads(msg)
+                    if isinstance(parsed, dict):
+                        msg_type = parsed.get("type")
+                        if msg_type == "input":
+                            data = parsed.get("data", "")
+                            process.stdin.write(data.encode("utf-8"))
+                            await process.stdin.drain()
+                        elif msg_type == "resize":
+                            # PTY resize can be hooked if winpty/pty is available
+                            pass
+                        continue
+                except (json.JSONDecodeError, TypeError):
+                    pass
+
+                # Raw keystrokes / text
+                process.stdin.write(msg.encode("utf-8"))
+                await process.stdin.drain()
+        except (asyncio.CancelledError, WebSocketDisconnect):
+            pass
+        except Exception as e:
+            logger.debug("input_pump_closed", error=str(e))
+
+    out_task = asyncio.create_task(output_pump())
+    in_task = asyncio.create_task(input_pump())
+
+    try:
+        done, pending = await asyncio.wait(
+            [out_task, in_task],
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        for t in pending:
+            t.cancel()
+    finally:
+        out_task.cancel()
+        in_task.cancel()
+        if process.returncode is None:
+            try:
+                process.terminate()
+                await asyncio.sleep(0.1)
+                if process.returncode is None:
+                    process.kill()
+            except Exception:
+                pass
+        logger.info("terminal_session_closed")

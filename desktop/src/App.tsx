@@ -1,10 +1,13 @@
 import { FC, useEffect, useState } from "react";
 import { fetchHealth, getSessionToken, StackHealthResponse } from "./api/client";
 import { AgentFactoryCanvas } from "./features/factory/AgentFactoryCanvas";
+import { TerminalDrawer } from "./features/terminal/TerminalDrawer";
+import { TerminalIcon } from "./features/terminal/TerminalIcon";
 import { Activity, Cpu, RefreshCw, Server, Shield } from "lucide-react";
 
 export default function App(): JSX.Element {
   const [activeTab, setActiveTab] = useState<"factory" | "health">("factory");
+  const [isTerminalOpen, setIsTerminalOpen] = useState<boolean>(false);
   const [health, setHealth] = useState<StackHealthResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +125,11 @@ export default function App(): JSX.Element {
             />
             <span className="text-slate-400 text-[11px] uppercase">{wsStatus}</span>
           </div>
+
+          <TerminalIcon
+            isOpen={isTerminalOpen}
+            onClick={() => setIsTerminalOpen(!isTerminalOpen)}
+          />
         </div>
       </header>
 
@@ -225,6 +233,12 @@ export default function App(): JSX.Element {
           </div>
         )}
       </main>
+
+      {/* Embedded In-App Terminal Drawer */}
+      <TerminalDrawer
+        isOpen={isTerminalOpen}
+        onClose={() => setIsTerminalOpen(false)}
+      />
     </div>
   );
 }

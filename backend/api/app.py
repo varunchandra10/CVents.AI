@@ -15,6 +15,7 @@ from backend.api.middleware.auth import SessionTokenMiddleware
 from backend.api.routes.health import router as health_router
 from backend.api.routes.jobs import router as jobs_router
 from backend.api.routes.profile_review import router as profile_review_router
+from backend.api.routes.terminal import router as terminal_router
 from backend.api.routes.vault import router as vault_router
 from backend.api.websocket.handler import router as websocket_router
 from backend.core.config import Settings, get_settings
@@ -93,6 +94,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(vault_router)
     app.include_router(profile_review_router)
     app.include_router(jobs_router)
+    app.include_router(terminal_router)
 
     # 4. Global Exception Handlers
     @app.exception_handler(AppError)
