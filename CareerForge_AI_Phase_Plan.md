@@ -342,34 +342,21 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 ---
 
 ## Phase 7 — Application Tracker & Project Knowledge Hub
-**Goal:** Track applications over time, manage versioned resumes/cover letters, and provide an interactive editor for `projects/*.md`.
-
-### 7.1 — Application Management & Version Vault
-- Stores past job applications with links to:
-  - Target JD, match score, tailored resume version, and cover letter.
-  - Application status: `Draft`, `Applied`, `Interview`, `Offer`, `Archived`.
-- SHA-256 checksum verification ensures no generated documents drift.
-- **Files:** `backend/applications/manager.py`, `backend/applications/vault.py`.
-
-### 7.2 — Project Markdown Editor / Sync
-- A simple built-in viewer and editor for the user's `projects/*.md` files.
-- Allows adding a new project or updating metrics directly from the UI without leaving the app.
-- Auto-syncs updates into the Evidence Graph.
-- **Files:** `desktop/src/features/projects/ProjectHub.tsx`.
+**Status:** `DEFERRED / SEPARATE SERVICE` (Maintained externally by user)
 
 ---
 
 ## Phase 8 — Offline Verification, Desktop Packaging & Installer Release
 **Goal:** Run comprehensive evaluation benchmarks, package the app into an installable Windows desktop application (Tauri v2 MSI installer), and verify 100% offline air-gapped performance.
 
-### 8.1 — Evaluation Benchmark Suite
+### 8.1 — Evaluation Benchmark Suite (`COMPLETE`)
 - Golden dataset of 10 synthetic projects and 10 real-world engineering JDs.
 - Benchmark targets:
   - **Fact Groundedness:** 100% (zero hallucinated claims).
   - **Anti-AI Trope Compliance:** 100% (zero banned tropes).
   - **ATS Extractability:** 100% text recovery.
   - **Generation Speed:** End-to-end under 60 seconds on standard consumer hardware.
-- **Files:** `eval/harness.py`, `eval/golden_dataset/`.
+- **Files:** `eval/harness.py`, `eval/golden_dataset/projects/`, `eval/golden_dataset/job_descriptions/`, `eval/benchmark_report.md`.
 
 ### 8.2 — Tauri v2 Installer & One-Click Distribution
 - Bundles Python backend with PyInstaller into a standalone local sidecar executable.
