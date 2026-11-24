@@ -63,7 +63,11 @@ const INITIAL_STATIONS: WorkstationData[] = [
   },
 ];
 
-export const AgentFactoryCanvas: FC = () => {
+interface AgentFactoryCanvasProps {
+  onViewArtifacts?: () => void;
+}
+
+export const AgentFactoryCanvas: FC<AgentFactoryCanvasProps> = ({ onViewArtifacts }) => {
   const [jdText, setJdText] = useState<string>(
     "Datadog is seeking a Principal Distributed Systems Engineer to scale our telemetry processing pipeline. Requirements: Experience with Go, distributed consensus algorithms (Raft), high-throughput Kafka streaming, and PostgreSQL query optimization."
   );
@@ -357,9 +361,20 @@ export const AgentFactoryCanvas: FC = () => {
               </p>
             </div>
           </div>
-          <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-900/80 px-2.5 py-1 rounded border border-emerald-700">
-            100% GROUNDED
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-900/80 px-2.5 py-1 rounded border border-emerald-700">
+              100% GROUNDED
+            </span>
+            {onViewArtifacts && (
+              <button
+                onClick={onViewArtifacts}
+                className="px-3 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                VIEW ARTIFACTS
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

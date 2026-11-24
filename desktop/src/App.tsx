@@ -1,12 +1,13 @@
 import { FC, useEffect, useState } from "react";
 import { fetchHealth, getSessionToken, StackHealthResponse } from "./api/client";
 import { AgentFactoryCanvas } from "./features/factory/AgentFactoryCanvas";
+import { GenerationShowcase } from "./features/preview/GenerationShowcase";
 import { TerminalDrawer } from "./features/terminal/TerminalDrawer";
 import { TerminalIcon } from "./features/terminal/TerminalIcon";
-import { Activity, Cpu, RefreshCw, Server, Shield } from "lucide-react";
+import { Activity, Cpu, FileText, RefreshCw, Server, Shield } from "lucide-react";
 
 export default function App(): JSX.Element {
-  const [activeTab, setActiveTab] = useState<"factory" | "health">("factory");
+  const [activeTab, setActiveTab] = useState<"factory" | "review" | "health">("factory");
   const [isTerminalOpen, setIsTerminalOpen] = useState<boolean>(false);
   const [health, setHealth] = useState<StackHealthResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -96,6 +97,17 @@ export default function App(): JSX.Element {
               Agent Factory
             </button>
             <button
+              onClick={() => setActiveTab("review")}
+              className={`px-3 py-1 rounded text-xs font-mono font-medium flex items-center gap-1.5 transition-colors ${
+                activeTab === "review"
+                  ? "bg-sky-950/90 text-sky-300 border border-sky-800"
+                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Review &amp; Artifacts
+            </button>
+            <button
               onClick={() => setActiveTab("health")}
               className={`px-3 py-1 rounded text-xs font-mono font-medium flex items-center gap-1.5 transition-colors ${
                 activeTab === "health"
@@ -136,7 +148,9 @@ export default function App(): JSX.Element {
       {/* Main Body */}
       <main className="flex-1 overflow-auto">
         {activeTab === "factory" ? (
-          <AgentFactoryCanvas />
+          <AgentFactoryCanvas onViewArtifacts={() => setActiveTab("review")} />
+        ) : activeTab === "review" ? (
+          <GenerationShowcase />
         ) : (
           <div className="max-w-4xl mx-auto p-6 flex flex-col gap-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
