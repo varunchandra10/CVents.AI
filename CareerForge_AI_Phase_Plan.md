@@ -20,8 +20,8 @@
 ```text
 Phase 0  ─── Architecture, Formal Schemas & Security Contracts  [100% COMPLETE]
 Phase 1  ─── Local Monolith Core, FastAPI, Ollama & Tauri Shell [100% COMPLETE]
-Phase 2  ─── Ingestion Armor, Guardrails & Markdown Store       [ACTIVE — 84 Tests Pass]
-Phase 3  ─── Job Intelligence & Evidence Matching Engine        [JD Analysis + Grounded Match]
+Phase 2  ─── Ingestion Armor, Guardrails & Markdown Store       [100% COMPLETE — 102 Tests Pass]
+Phase 3  ─── Job Intelligence & Evidence Matching Engine        [NEXT — JD Analysis + Grounded Match]
 Phase 4  ─── Non-AI Technical Resume & Cover Letter Generator  [Action-Context-Result + Anti-Trope]
 Phase 5  ─── Post-Flight Guardrails & ATS Linter                [NLI Entailment + ATS Verification]
 Phase 6  ─── Gamified Pixelated Agent Factory & Terminal UI    [Pixel Mascot + Factory + Terminal Drawer]
@@ -89,7 +89,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 ---
 
 ## Phase 2 — Ingestion Armor, Guardrails & Markdown Knowledge Base
-**Status:** `IN PROGRESS` on `feat/phase-2-local` (84 unit & integration tests passing)
+**Status:** `100% COMPLETE` on `feat/phase-2-local` (102 unit & integration tests passing)
 
 **Goal:** Accept developer documents (Markdown project files, `about_me.md`, PDFs, DOCX), sanitize them against hostile inputs, extract structured facts into `EvidenceNode` records, deduplicate skills, and expose human-in-the-loop review.
 
@@ -113,7 +113,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 - Anonymized mode toggle in settings.
 - **Files:** `backend/ingestion/pii_scrubber.py`.
 
-### 2.4 — Markdown Project & Profile Store (`IN PROGRESS`)
+### 2.4 — Markdown Project & Profile Store (`COMPLETE`)
 - Direct loader and parser for the user's local `projects/*.md` folder and `about_me.md`.
 - Parses frontmatter/metadata and Markdown sections:
   - Project title, role, date range, tech stack, architecture overview, key technical decisions, and measurable results.
@@ -137,7 +137,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 - `ProfileCurator` deduplicating skills and merging multiple supporting `EvidenceNode` IDs.
 - **Files:** `backend/profile/curator.py`, `normalizer.py`, `conflict_detector.py`.
 
-### 2.7 — HITL Checkpoint 1 & Profile Review API (`NEXT`)
+### 2.7 — HITL Checkpoint 1 & Profile Review API (`COMPLETE`)
 - Endpoints for human-in-the-loop review of extracted evidence:
   - `GET /profile/review/pending` — fetch items needing review with source excerpt and page/file reference.
   - `POST /profile/review/{evidence_id}/confirm` — mark verified by user.

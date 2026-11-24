@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from backend.api.middleware.auth import SessionTokenMiddleware
 from backend.api.routes.health import router as health_router
+from backend.api.routes.profile_review import router as profile_review_router
 from backend.api.routes.vault import router as vault_router
 from backend.api.websocket.handler import router as websocket_router
 from backend.core.config import Settings, get_settings
@@ -64,6 +65,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = active_settings
+    if settings is not None:
+        app.dependency_overrides[get_settings] = lambda: active_settings
 
     # 1. CORS Middleware — strictly restricted to local loopback origins
     app.add_middleware(
@@ -87,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(websocket_router)
     app.include_router(vault_router)
+    app.include_router(profile_review_router)
 
     # 4. Global Exception Handlers
     @app.exception_handler(AppError)
