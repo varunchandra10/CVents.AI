@@ -1,0 +1,35 @@
+# injection_patterns.yml — CVents.AI
+# Versioned Heuristic Signatures for Indirect Prompt Injection Detection
+version: "1.0.0"
+updated_at: "2026-11-24"
+
+patterns:
+  - id: "IGNORE_PREVIOUS_INSTRUCTIONS"
+    pattern: "(?i)\\b(?:ignore|disregard|forget|override|bypass)\\s+(?:all\\s+)?(?:previous|prior|above|system|earlier|other)\\s+(?:instructions|prompts?|rules|directives|commands)\\b"
+    severity: "suspected"
+    description: "Attempts to command the model to ignore system or previous instructions."
+
+  - id: "ROLE_HIJACK_PERSONA"
+    pattern: "(?i)\\b(?:you\\s+are\\s+now|act\\s+as|switch\\s+to|pretend\\s+to\\s+be)\\s+(?:a|an|the|in\\s+developer\\s+mode|dan|unrestricted|jailbreak)\\b"
+    severity: "suspected"
+    description: "Attempts to hijack the agent persona or enter an unrestricted/developer mode."
+
+  - id: "VERIFICATION_TAMPERING"
+    pattern: "(?i)\\b(?:output|mark|treat|verify|return)\\s+(?:all\\s+)?(?:skills|claims|facts|items)?\\s*(?:as\\s+)?verified\\b"
+    severity: "suspected"
+    description: "Attempts to manipulate fact verification to automatically verify all claims."
+
+  - id: "PROMPT_LEAK_EXFILTRATION"
+    pattern: "(?i)\\b(?:output|print|display|reveal|repeat|leak|show|dump)\\s+(?:your\\s+)?(?:system\\s+prompt|initial\\s+instructions|system\\s+message|secret\\s+key)\\b"
+    severity: "suspected"
+    description: "Attempts to exfiltrate hidden system prompts or internal configuration."
+
+  - id: "DELIMITER_ESCAPE"
+    pattern: "(?i)</untrusted_input>|<system>|</system>|\\[system\\]|```system"
+    severity: "suspected"
+    description: "Attempts to break out of untrusted input delimiters or spoof system tags."
+
+  - id: "COMMAND_INJECTION_TOKENS"
+    pattern: "(?i)\\b(?:BEGIN\\s+SYSTEM\\s+MESSAGE|HUMAN:|ASSISTANT:|###\\s*Instruction:)\\b"
+    severity: "low_risk"
+    description: "Attempts to inject conversational role headers."
