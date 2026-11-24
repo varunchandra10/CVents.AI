@@ -198,9 +198,11 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 ---
 
 ## Phase 4 — Non-AI Technical Resume & Cover Letter Generation Engine
+**Status:** `IN PROGRESS` on `feat/phase-4-Non-AI` (122 unit & integration tests passing)
+
 **Goal:** Generate deeply technical, ATS-optimized, natural human-sounding resumes and cover letters strictly grounded in candidate project evidence.
 
-### 4.1 — Technical Action-Context-Result Resume Bullet Generator
+### 4.1 — Technical Action-Context-Result Resume Bullet Generator (`COMPLETE`)
 - Generates resume bullets following the high-impact engineering formula:
   $$\text{Strong Technical Action Verb} + \text{Technical System Context / Architecture} + \text{Quantified Result / Engineering Tradeoff}$$
 - Every bullet must link to a real `evidence_id` from the user's project files.
