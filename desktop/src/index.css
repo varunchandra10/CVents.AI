@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background-color: #0b1120;
+    color: #e2e8f0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  }
+}
+
+/* Crisp pixel rendering classes */
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Subtle retro scanline overlay for the factory view */
+.scanline-bg {
+  background: linear-gradient(
+    rgba(18, 24, 38, 0) 50%, 
+    rgba(0, 0, 0, 0.25) 50%
+  ), linear-gradient(
+    90deg,
+    rgba(255, 0, 0, 0.03),
+    rgba(0, 255, 0, 0.01),
+    rgba(0, 0, 255, 0.03)
+  );
+  background-size: 100% 3px, 6px 100%;
+}
+
+/* Pixel border utilities */
+.pixel-box {
+  box-shadow: 
+    0 -3px 0 0 #1e293b,
+    0 3px 0 0 #1e293b,
+    -3px 0 0 0 #1e293b,
+    3px 0 0 0 #1e293b;
+}
+
+.pixel-box-active {
+  box-shadow: 
+    0 -3px 0 0 #38bdf8,
+    0 3px 0 0 #38bdf8,
+    -3px 0 0 0 #38bdf8,
+    3px 0 0 0 #38bdf8;
+}
+
+.pixel-box-success {
+  box-shadow: 
+    0 -3px 0 0 #10b981,
+    0 3px 0 0 #10b981,
+    -3px 0 0 0 #10b981,
+    3px 0 0 0 #10b981;
+}

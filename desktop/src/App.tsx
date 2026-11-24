@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from "react";
+import { FC, useEffect, useState } from "react";
 import { fetchHealth, getSessionToken, StackHealthResponse } from "./api/client";
+import { AgentFactoryCanvas } from "./features/factory/AgentFactoryCanvas";
+import { Activity, Cpu, RefreshCw, Server, Shield } from "lucide-react";
 
 export default function App(): JSX.Element {
+  const [activeTab, setActiveTab] = useState<"factory" | "health">("factory");
   const [health, setHealth] = useState<StackHealthResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,142 +69,197 @@ export default function App(): JSX.Element {
   }, []);
 
   return (
-    <div style={{ maxWidth: "800px", margin: "40px auto", padding: "24px", fontFamily: "sans-serif" }}>
-      {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px" }}>
-        <div>
-          <h1 style={{ margin: "0 0 8px 0", fontSize: "24px", color: "#38bdf8" }}>
-            CVents.AI — Local Monolith Health
-          </h1>
-          <p style={{ margin: 0, color: "#94a3b8", fontSize: "14px" }}>
-            Phase 1 Desktop Shell & Sidecar Watchdog Verification
-          </p>
-        </div>
-        <button
-          onClick={refreshHealth}
-          disabled={loading}
-          style={{
-            background: "#2563eb",
-            color: "white",
-            border: "none",
-            borderRadius: "6px",
-            padding: "8px 16px",
-            cursor: "pointer",
-            fontWeight: "bold",
-          }}
-        >
-          {loading ? "Checking..." : "Refresh"}
-        </button>
-      </div>
-
-      {/* IPC & Token Bar */}
-      <div
-        style={{
-          background: "#1e293b",
-          padding: "12px 16px",
-          borderRadius: "8px",
-          marginBottom: "20px",
-          fontSize: "13px",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <div>
-          <span style={{ color: "#94a3b8" }}>Session Token: </span>
-          <code style={{ color: "#a5b4fc" }}>
-            {sessionToken ? `${sessionToken.slice(0, 16)}...` : "(open-local dev mode)"}
-          </code>
-        </div>
-        <div>
-          <span style={{ color: "#94a3b8" }}>WebSocket: </span>
-          <span
-            style={{
-              color: wsStatus === "connected" ? "#4ade80" : "#f87171",
-              fontWeight: "bold",
-            }}
-          >
-            {wsStatus.toUpperCase()}
-          </span>
-          {lastPing && (
-            <span style={{ color: "#64748b", marginLeft: "8px", fontSize: "11px" }}>
-              (Ping: {new Date(lastPing).toLocaleTimeString()})
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+      {/* Top Application Bar */}
+      <header className="h-12 border-b border-slate-800 bg-slate-900/90 px-5 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-sm bg-sky-400" />
+            <span className="font-mono font-bold text-sm tracking-wider text-slate-100">
+              CVENTS.AI
             </span>
-          )}
+          </div>
+
+          <nav className="flex items-center gap-1">
+            <button
+              onClick={() => setActiveTab("factory")}
+              className={`px-3 py-1 rounded text-xs font-mono font-medium flex items-center gap-1.5 transition-colors ${
+                activeTab === "factory"
+                  ? "bg-sky-950/90 text-sky-300 border border-sky-800"
+                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+              }`}
+            >
+              <Cpu className="w-3.5 h-3.5" />
+              Agent Factory
+            </button>
+            <button
+              onClick={() => setActiveTab("health")}
+              className={`px-3 py-1 rounded text-xs font-mono font-medium flex items-center gap-1.5 transition-colors ${
+                activeTab === "health"
+                  ? "bg-sky-950/90 text-sky-300 border border-sky-800"
+                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              Monolith Health
+            </button>
+          </nav>
         </div>
-      </div>
 
-      {/* Error state */}
-      {error && (
-        <div style={{ background: "#7f1d1d", color: "#fecaca", padding: "16px", borderRadius: "8px", marginBottom: "20px" }}>
-          <strong>Connection Error:</strong> {error}
-        </div>
-      )}
-
-      {/* Health Dashboard Card */}
-      {health && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-          {/* Database Card */}
-          <div style={{ background: "#1e293b", padding: "20px", borderRadius: "8px", border: "1px solid #334155" }}>
-            <h3 style={{ margin: "0 0 12px 0", color: "#60a5fa", display: "flex", justifyContent: "space-between" }}>
-              SQLite Database
-              <span style={{ color: health.database.is_healthy ? "#4ade80" : "#f87171", fontSize: "14px" }}>
-                {health.database.status}
-              </span>
-            </h3>
-            <ul style={{ margin: 0, paddingLeft: "20px", color: "#cbd5e1", fontSize: "14px", lineHeight: "1.8" }}>
-              <li>Core Tables: <strong>{health.database.tables_present_count} / 12</strong></li>
-              <li>Journal Mode: <strong>{health.database.journal_mode.toUpperCase()}</strong></li>
-              <li>Foreign Keys: <strong>{health.database.foreign_keys_enabled ? "ENFORCED" : "OFF"}</strong></li>
-            </ul>
+        {/* Status Indicators */}
+        <div className="flex items-center gap-4 text-xs font-mono">
+          <div className="hidden sm:flex items-center gap-1.5 text-slate-400">
+            <Shield className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Air-Gapped:</span>
+            <span className="text-slate-300">Loopback Only</span>
           </div>
 
-          {/* Ollama Runtime Card */}
-          <div style={{ background: "#1e293b", padding: "20px", borderRadius: "8px", border: "1px solid #334155" }}>
-            <h3 style={{ margin: "0 0 12px 0", color: "#f472b6", display: "flex", justifyContent: "space-between" }}>
-              Ollama LLM Runtime
-              <span style={{ color: health.ollama.is_healthy ? "#4ade80" : "#fbbf24", fontSize: "14px" }}>
-                {health.ollama.status}
-              </span>
-            </h3>
-            <ul style={{ margin: 0, paddingLeft: "20px", color: "#cbd5e1", fontSize: "14px", lineHeight: "1.8" }}>
-              <li>Endpoint: <code>{health.ollama.base_url}</code></li>
-              <li>Status: <strong>{health.ollama.is_healthy ? "READY" : "OFFLINE / MISSING WEIGHTS"}</strong></li>
-              <li>Models: <strong>{health.ollama.models_available.length > 0 ? health.ollama.models_available.join(", ") : "None loaded"}</strong></li>
-            </ul>
-          </div>
-
-          {/* Storage Disk Card */}
-          <div style={{ background: "#1e293b", padding: "20px", borderRadius: "8px", border: "1px solid #334155" }}>
-            <h3 style={{ margin: "0 0 12px 0", color: "#34d399", display: "flex", justifyContent: "space-between" }}>
-              Storage Disk
-              <span style={{ color: health.disk.is_healthy ? "#4ade80" : "#f87171", fontSize: "14px" }}>
-                {health.disk.status}
-              </span>
-            </h3>
-            <ul style={{ margin: 0, paddingLeft: "20px", color: "#cbd5e1", fontSize: "14px", lineHeight: "1.8" }}>
-              <li>Free Space: <strong>{health.disk.free_gb} GB ({health.disk.free_percent}%)</strong></li>
-              <li>Total Disk: <strong>{health.disk.total_gb} GB</strong></li>
-              <li>Location: <code style={{ fontSize: "12px" }}>{health.disk.path}</code></li>
-            </ul>
-          </div>
-
-          {/* Core Service Overall Card */}
-          <div style={{ background: "#1e293b", padding: "20px", borderRadius: "8px", border: "1px solid #334155" }}>
-            <h3 style={{ margin: "0 0 12px 0", color: "#a78bfa", display: "flex", justifyContent: "space-between" }}>
-              Local Core Service
-              <span style={{ color: health.status === "OK" ? "#4ade80" : "#fbbf24", fontSize: "14px" }}>
-                {health.status}
-              </span>
-            </h3>
-            <ul style={{ margin: 0, paddingLeft: "20px", color: "#cbd5e1", fontSize: "14px", lineHeight: "1.8" }}>
-              <li>Binding: <strong>127.0.0.1:8000 (Loopback only)</strong></li>
-              <li>Security: <strong>Zero External Egress (Air-Gapped)</strong></li>
-              <li>Last Checked: <strong>{new Date(health.timestamp).toLocaleTimeString()}</strong></li>
-            </ul>
+          <div className="flex items-center gap-2">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                wsStatus === "connected" ? "bg-emerald-400" : "bg-rose-500"
+              }`}
+            />
+            <span className="text-slate-400 text-[11px] uppercase">{wsStatus}</span>
           </div>
         </div>
-      )}
+      </header>
+
+      {/* Main Body */}
+      <main className="flex-1 overflow-auto">
+        {activeTab === "factory" ? (
+          <AgentFactoryCanvas />
+        ) : (
+          <div className="max-w-4xl mx-auto p-6 flex flex-col gap-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div>
+                <h2 className="text-lg font-bold font-mono text-sky-400">
+                  Local Monolith Stack Health
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Phase 1 Desktop Shell & Sidecar Watchdog Verification
+                </p>
+              </div>
+              <button
+                onClick={refreshHealth}
+                disabled={loading}
+                className="px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+                {loading ? "Checking..." : "Refresh"}
+              </button>
+            </div>
+
+            {/* Session Token Card */}
+            <div className="bg-slate-900 border border-slate-800 rounded p-3 text-xs font-mono flex items-center justify-between">
+              <span className="text-slate-400">Session Token:</span>
+              <code className="text-indigo-300">
+                {sessionToken ? `${sessionToken.slice(0, 24)}...` : "(open-local dev mode)"}
+              </code>
+            </div>
+
+            {error && (
+              <div className="bg-rose-950/70 border border-rose-800 rounded p-4 text-xs font-mono text-rose-200">
+                <strong>Connection Error:</strong> {error}
+              </div>
+            )}
+
+            {health && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <HealthCard
+                  title="SQLite Database"
+                  status={health.database.status}
+                  isHealthy={health.database.is_healthy}
+                  items={[
+                    { label: "Core Tables", value: `${health.database.tables_present_count} / 12` },
+                    { label: "Journal Mode", value: health.database.journal_mode.toUpperCase() },
+                    {
+                      label: "Foreign Keys",
+                      value: health.database.foreign_keys_enabled ? "ENFORCED" : "OFF",
+                    },
+                  ]}
+                />
+                <HealthCard
+                  title="Ollama LLM Runtime"
+                  status={health.ollama.status}
+                  isHealthy={health.ollama.is_healthy}
+                  items={[
+                    { label: "Endpoint", value: health.ollama.base_url },
+                    {
+                      label: "Models Loaded",
+                      value:
+                        health.ollama.models_available.length > 0
+                          ? health.ollama.models_available.join(", ")
+                          : "None loaded",
+                    },
+                  ]}
+                />
+                <HealthCard
+                  title="Storage Disk"
+                  status={health.disk.status}
+                  isHealthy={health.disk.is_healthy}
+                  items={[
+                    {
+                      label: "Free Space",
+                      value: `${health.disk.free_gb} GB (${health.disk.free_percent}%)`,
+                    },
+                    { label: "Total Capacity", value: `${health.disk.total_gb} GB` },
+                    { label: "Storage Path", value: health.disk.path },
+                  ]}
+                />
+                <HealthCard
+                  title="Local Core Service"
+                  status={health.status}
+                  isHealthy={health.status === "OK"}
+                  items={[
+                    { label: "Binding", value: "127.0.0.1:8000" },
+                    { label: "Security", value: "Air-Gapped Loopback" },
+                    {
+                      label: "Last Ping",
+                      value: lastPing ? new Date(lastPing).toLocaleTimeString() : "Pending",
+                    },
+                  ]}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </main>
     </div>
   );
 }
+
+interface HealthCardProps {
+  title: string;
+  status: string;
+  isHealthy: boolean;
+  items: Array<{ label: string; value: string }>;
+}
+
+const HealthCard: FC<HealthCardProps> = ({ title, status, isHealthy, items }) => (
+  <div className="bg-slate-900 border border-slate-800 rounded-lg p-4 flex flex-col gap-3">
+    <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+      <div className="flex items-center gap-2">
+        <Server className="w-4 h-4 text-sky-400" />
+        <h3 className="text-xs font-mono font-bold text-slate-200">{title}</h3>
+      </div>
+      <span
+        className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
+          isHealthy
+            ? "bg-emerald-950/80 text-emerald-300 border-emerald-800"
+            : "bg-amber-950/80 text-amber-300 border-amber-800"
+        }`}
+      >
+        {status}
+      </span>
+    </div>
+    <ul className="flex flex-col gap-1.5 text-xs font-mono">
+      {items.map((it, idx) => (
+        <li key={idx} className="flex items-center justify-between text-slate-400">
+          <span>{it.label}:</span>
+          <span className="text-slate-200 font-medium truncate max-w-[200px]">{it.value}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
