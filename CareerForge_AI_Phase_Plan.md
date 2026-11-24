@@ -280,9 +280,11 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 ---
 
 ## Phase 6 — Gamified Pixelated Agent Factory UI & In-App Terminal
+**Status:** `COMPLETE` on `feat/phase-6-gamified-ui` (153 unit & integration tests passing, frontend builds cleanly)
+
 **Goal:** Build a delightful, gamified pixelated interface where agents work visibly in real time, accompanied by an interactive in-app terminal drawer for running commands.
 
-### 6.1 — Gamified Pixel Mascot & Agent Factory Canvas
+### 6.1 — Gamified Pixel Mascot & Agent Factory Canvas (`COMPLETE`)
 - **Design Philosophy:** Fun, retro pixel-art aesthetic (16-bit / voxel vibe) rather than a boring corporate SaaS dashboard.
 - **The Mascot Workflow:**
   1. The user pastes or drags a target Job Description into the input box.
@@ -303,7 +305,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
   - `desktop/src/features/factory/animations/`
   - `desktop/src/features/factory/sprites/`
 
-### 6.2 — Interactive In-App Terminal Drawer `[>_]`
+### 6.2 — Interactive In-App Terminal Drawer `[>_]` (`COMPLETE`)
 - **Concept:** An embedded, slide-out terminal drawer toggled via a terminal icon `[>_]` in the top/bottom navigation bar.
 - Allows the user to:
   - Run terminal commands locally inside the project environment.
@@ -317,7 +319,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
   - `desktop/src/features/terminal/TerminalIcon.tsx`
   - `backend/api/routes/terminal.py` — WebSocket PTY handler for local shell execution.
 
-### 6.3 — Live Generation Showcase & Human Review Panel
+### 6.3 — Live Generation Showcase & Human Review Panel (`COMPLETE`)
 - Split-screen preview showing:
   - Formatted Resume (Markdown preview & Typst PDF viewer).
   - Tailored Cover Letter.
@@ -327,12 +329,15 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
   - `desktop/src/features/preview/ResumePreview.tsx`
   - `desktop/src/features/preview/CoverLetterPreview.tsx`
   - `desktop/src/features/preview/EvidenceInspector.tsx`
+  - `desktop/src/features/preview/GenerationShowcase.tsx`
+  - `backend/api/routes/generation.py`
 
 **Acceptance Gate Phase 6:**
-- Submitting a JD triggers the pixel mascot walking animation into the Agent Factory.
-- Workstations visually transition between `IDLE`, `WORKING`, `COMPLETED`, and `ERROR` matching backend WebSocket state.
-- Clicking the terminal icon `[>_]` slides out the terminal drawer; typing commands (e.g. `python --version` or `ollama list`) executes and renders output in real time.
-- Generated documents display in the preview with full evidence traceability.
+- [x] Submitting a JD triggers the pixel mascot walking animation into the Agent Factory.
+- [x] Workstations visually transition between `IDLE`, `WORKING`, `COMPLETED`, and `ERROR` matching backend WebSocket state.
+- [x] Clicking the terminal icon `[>_]` slides out the terminal drawer; typing commands (e.g. `python --version` or `ollama list`) executes and renders output in real time.
+- [x] Generated documents display in the preview with full evidence traceability.
+- [x] 100% of Phase 6 tests pass (153 unit & integration tests repository-wide).
 
 ---
 
