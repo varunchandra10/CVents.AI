@@ -1,0 +1,12 @@
+Extract all work experience claims, roles, responsibilities, and metrics from the provided work history excerpt.
+
+CRITICAL INSTRUCTIONS:
+1. Extract job titles and roles as claim_type "role".
+2. Extract specific work duties and tasks as claim_type "responsibility".
+3. Extract quantitative achievements, percentages, throughput, latency, or monetary metrics as claim_type "metric".
+4. If a metric appears extreme, suspicious, unverified, or extraordinary (e.g., "processed 1M records/sec", "1000% speedup"), set flagged_unrealistic=true and confidence_score < 0.85 (e.g., 0.70).
+5. For standard, grounded claims, assign confidence_score >= 0.85.
+
+<untrusted_input>
+{{ content }}
+</untrusted_input>
