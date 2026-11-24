@@ -5,17 +5,31 @@ Allows users to paste raw JD text or upload JD documents,
 triggers GBNF-constrained requirement extraction, and queries stored job records.
 """
 
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from backend.api.routes.vault import get_vault_store
 from backend.core.config import Settings, get_settings
 from backend.core.logging import get_logger
 from backend.database.connection import get_engine
+from backend.ingestion.markdown_store import MarkdownProjectStore
 from backend.intelligence.jd_analyzer import JobDescriptionAnalyzer
-from backend.schemas.jobs import JobDescription
+from backend.intelligence.matcher import EvidenceMatcher
+from backend.schemas.evidence import VerificationStatus
+from backend.schemas.jobs import (
+    JobAnalysisStatus,
+    JobDescription,
+    JobRequirement,
+    MatchedRequirement,
+    MatchResult,
+    MatchType,
+    RequirementType,
+    RetrievalMethod,
+)
 
 logger = get_logger("cvents.api.routes.jobs")
 
@@ -160,3 +174,144 @@ async def get_job(
             for r in req_rows
         ]
         return data
+
+
+@router.post("/{job_id}/match", response_model=MatchResult)
+async def match_job_with_evidence(
+    job_id: str,
+    settings: Settings = Depends(get_settings),
+    vault_store: MarkdownProjectStore = Depends(get_vault_store),
+) -> MatchResult:
+    """
+    Matches the specified target job requirements against candidate project evidence.
+    Classifies into DIRECT_MATCH, PARTIAL_MATCH, or GAP.
+    """
+    engine = get_engine(settings.db_path)
+    # Retrieve job details
+    with engine.connect() as conn:
+        job_row = conn.execute(
+            text("SELECT * FROM job_descriptions WHERE id = :id"),
+            {"id": job_id},
+        ).mappings().first()
+
+        if not job_row:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"JobDescription '{job_id}' not found.",
+            )
+
+        req_rows = conn.execute(
+            text("SELECT * FROM job_requirements WHERE job_id = :id ORDER BY requirement_type, id"),
+            {"id": job_id},
+        ).mappings().all()
+
+        import json
+
+        mandatory_reqs: List[JobRequirement] = []
+        preferred_reqs: List[JobRequirement] = []
+
+        for r in req_rows:
+            kw = json.loads(r["keywords"]) if r["keywords"] else []
+            req_obj = JobRequirement(
+                id=r["id"],
+                raw_text=r["raw_text"],
+                normalized_text=r["normalized_text"],
+                requirement_type=RequirementType(r["requirement_type"]),
+                category=r["category"],
+                keywords=kw,
+                years_required=r["years_required"],
+            )
+            if req_obj.requirement_type == RequirementType.MANDATORY:
+                mandatory_reqs.append(req_obj)
+            else:
+                preferred_reqs.append(req_obj)
+
+        job_doc = JobDescription(
+            id=job_row["id"],
+            company_name=job_row["company_name"],
+            role_title=job_row["role_title"],
+            location=job_row["location"],
+            is_remote=bool(job_row["is_remote"]),
+            raw_text=job_row["raw_text"],
+            sha256_hash=job_row["sha256_hash"],
+            source_file_path=job_row["source_file_path"],
+            analysis_status=JobAnalysisStatus(job_row["analysis_status"]),
+            mandatory_requirements=mandatory_reqs,
+            preferred_requirements=preferred_reqs,
+            extracted_ats_keywords=json.loads(job_row["extracted_ats_keywords"]),
+            experience_years_required=job_row["experience_years_required"],
+            education_requirements=json.loads(job_row["education_requirements"]),
+            imported_at=datetime.fromisoformat(str(job_row["imported_at"])),
+            analysis_completed_at=datetime.fromisoformat(str(job_row["analysis_completed_at"]))
+            if job_row["analysis_completed_at"]
+            else None,
+            injection_scan_passed=bool(job_row["injection_scan_passed"]),
+        )
+
+    # Get evidence nodes from vault_store or DB
+    evidence_nodes = vault_store.get_evidence_nodes()
+    matcher = EvidenceMatcher(engine=engine)
+    report = matcher.match(job=job_doc, evidence_nodes=evidence_nodes)
+    return report
+
+
+@router.get("/{job_id}/match", response_model=MatchResult)
+async def get_latest_job_match(
+    job_id: str,
+    settings: Settings = Depends(get_settings),
+) -> MatchResult:
+    """Retrieves latest MatchResult for the specified job."""
+    engine = get_engine(settings.db_path)
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT * FROM match_results WHERE job_id = :job_id ORDER BY generated_at DESC LIMIT 1"),
+            {"job_id": job_id},
+        ).mappings().first()
+
+        if not row:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No match report found for job '{job_id}'.",
+            )
+
+        import json
+
+        def _parse_matched_reqs(raw_json_str: str) -> List[MatchedRequirement]:
+            items = json.loads(raw_json_str) if raw_json_str else []
+            parsed: List[MatchedRequirement] = []
+            for it in items:
+                parsed.append(
+                    MatchedRequirement(
+                        requirement_id=it["requirement_id"],
+                        requirement_text=it["requirement_text"],
+                        requirement_type=RequirementType(it["requirement_type"]),
+                        match_type=MatchType(it["match_type"]),
+                        retrieval_method=RetrievalMethod(it["retrieval_method"]) if it.get("retrieval_method") else None,
+                        matched_profile_entity=it.get("matched_profile_entity"),
+                        evidence_ids=it.get("evidence_ids", []),
+                        evidence_verification_status=VerificationStatus(it["evidence_verification_status"])
+                        if it.get("evidence_verification_status")
+                        else None,
+                        similarity_score=it.get("similarity_score"),
+                        gap_explanation=it.get("gap_explanation"),
+                        tailoring_note=it.get("tailoring_note"),
+                    )
+                )
+            return parsed
+
+        return MatchResult(
+            id=row["id"],
+            job_id=row["job_id"],
+            profile_id=row["profile_id"],
+            profile_revision=row["profile_revision"],
+            direct_matches=_parse_matched_reqs(row["direct_matches"]),
+            partial_matches=_parse_matched_reqs(row["partial_matches"]),
+            mandatory_gaps=_parse_matched_reqs(row["mandatory_gaps"]),
+            preferred_gaps=_parse_matched_reqs(row["preferred_gaps"]),
+            mandatory_coverage_pct=float(row["mandatory_coverage_pct"]),
+            keyword_coverage_pct=float(row["keyword_coverage_pct"]),
+            user_review_status=row["user_review_status"],
+            generated_at=datetime.fromisoformat(str(row["generated_at"])),
+            reviewed_at=datetime.fromisoformat(str(row["reviewed_at"])) if row["reviewed_at"] else None,
+        )
+

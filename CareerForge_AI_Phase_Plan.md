@@ -171,7 +171,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
   - `backend/intelligence/prompts/analyze_jd.j2`
   - `backend/api/routes/jobs.py`
 
-### 3.2 — Evidence Matching Engine (Fact Grounding)
+### 3.2 — Evidence Matching Engine (Fact Grounding) (`COMPLETE`)
 - Matches target JD requirements against candidate's real project evidence:
   - **Direct Match:** Exact or canonical skill match backed by `EvidenceNode` from `projects/*.md`.
   - **Transferable / Partial Match:** Related technology demonstrated in a project (e.g. FastAPI $\leftrightarrow$ Flask, PostgreSQL $\leftrightarrow$ MySQL).
