@@ -253,16 +253,18 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 ---
 
 ## Phase 5 — Post-Flight Guardrails & ATS Validation
+**Status:** `COMPLETE` on `feat/phase-5-local` (149 unit & integration tests passing)
+
 **Goal:** Verify generated documents before presenting them to the user. Ensure 100% factual entailment and ATS compliance.
 
-### 5.1 — NLI Fact Entailment Checker
+### 5.1 — NLI Fact Entailment Checker (`COMPLETE`)
 - Local ONNX cross-encoder (`cross-encoder/nli-MiniLM2-L6-H768`) running on CPU.
 - Evaluates every generated claim against its linked evidence excerpt:
   - If $P(\text{entailment}) \ge 0.85$, claim is verified.
   - If $P(\text{entailment}) < 0.85$, claim is flagged as potentially hallucinated and sent to review.
 - **Files:** `backend/guardrails/nli_checker.py`.
 
-### 5.2 — ATS Compliance & Format Linter
+### 5.2 — ATS Compliance & Format Linter (`COMPLETE`)
 - Validates the generated document against ATS standard rules:
   - Standard section headers: `Education`, `Technical Skills`, `Projects`, `Experience`.
   - No tables, multi-column layouts, or non-standard glyphs in text stream.
@@ -271,8 +273,9 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 - **Files:** `backend/guardrails/ats_linter.py`.
 
 **Acceptance Gate Phase 5:**
-- Zero hallucinated claims pass NLI verification.
-- ATS score report generated with itemized checklist.
+- [x] Zero hallucinated claims pass NLI verification.
+- [x] ATS score report generated with itemized checklist.
+- [x] 100% of Phase 5 tests pass (149 tests passing repository-wide).
 
 ---
 
