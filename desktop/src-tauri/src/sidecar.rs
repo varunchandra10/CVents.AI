@@ -23,9 +23,11 @@ impl SidecarWatchdog {
         }
     }
 
-    /// Resolves the python executable path (virtualenv or system).
+    /// Resolves the python executable path (standalone sidecar binary, virtualenv, or system).
     fn find_python_executable(&self, workspace_root: &Path) -> PathBuf {
         let candidates = [
+            workspace_root.join("bin").join("careerforge-backend.exe"),
+            workspace_root.join("bin").join("backend.exe"),
             workspace_root.join(".venv").join("Scripts").join("python.exe"),
             workspace_root.join("venv").join("Scripts").join("python.exe"),
             workspace_root.join(".venv").join("bin").join("python"),

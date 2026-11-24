@@ -23,5 +23,25 @@
       "csp": "default-src 'self'; connect-src http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*",
       "dangerousRemoteDomainIpcAccess": []
     }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["msi", "nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "certificateThumbprint": null,
+      "digestAlgorithm": "sha256",
+      "timestampUrl": ""
+    },
+    "shortDescription": "CVents.AI — Local Agentic Resume & Career Intelligence Engine",
+    "longDescription": "Event-driven, 100% offline air-gapped agentic resume and cover letter synthesis engine.",
+    "copyright": "Copyright 2026 CVents.AI Team. All rights reserved.",
+    "category": "DeveloperTool"
   }
 }

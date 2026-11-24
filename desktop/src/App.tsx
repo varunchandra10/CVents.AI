@@ -4,11 +4,13 @@ import { AgentFactoryCanvas } from "./features/factory/AgentFactoryCanvas";
 import { GenerationShowcase } from "./features/preview/GenerationShowcase";
 import { TerminalDrawer } from "./features/terminal/TerminalDrawer";
 import { TerminalIcon } from "./features/terminal/TerminalIcon";
-import { Activity, Cpu, FileText, RefreshCw, Server, Shield } from "lucide-react";
+import { FirstLaunchWizard } from "./features/wizard/FirstLaunchWizard";
+import { Activity, Cpu, FileText, HelpCircle, RefreshCw, Server, Shield } from "lucide-react";
 
 export default function App(): JSX.Element {
   const [activeTab, setActiveTab] = useState<"factory" | "review" | "health">("factory");
   const [isTerminalOpen, setIsTerminalOpen] = useState<boolean>(false);
+  const [showWizard, setShowWizard] = useState<boolean>(false);
   const [health, setHealth] = useState<StackHealthResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +40,11 @@ export default function App(): JSX.Element {
       setToken(t);
     });
     refreshHealth();
+
+    // Check if first-launch wizard should open
+    if (!localStorage.getItem("cvents_wizard_completed")) {
+      setShowWizard(true);
+    }
 
     // Establish WebSocket telemetry verification
     let ws: WebSocket | null = null;
@@ -137,6 +144,15 @@ export default function App(): JSX.Element {
             />
             <span className="text-slate-400 text-[11px] uppercase">{wsStatus}</span>
           </div>
+
+          <button
+            onClick={() => setShowWizard(true)}
+            title="Open First-Launch System Setup Wizard"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono text-slate-400 hover:text-slate-200 border border-slate-800 hover:bg-slate-800/80 transition-colors"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-sky-400" />
+            <span>Wizard</span>
+          </button>
 
           <TerminalIcon
             isOpen={isTerminalOpen}
@@ -252,6 +268,13 @@ export default function App(): JSX.Element {
       <TerminalDrawer
         isOpen={isTerminalOpen}
         onClose={() => setIsTerminalOpen(false)}
+      />
+
+      {/* First-Launch System Setup Wizard */}
+      <FirstLaunchWizard
+        isOpen={showWizard}
+        onClose={() => setShowWizard(false)}
+        onComplete={() => setShowWizard(false)}
       />
     </div>
   );
