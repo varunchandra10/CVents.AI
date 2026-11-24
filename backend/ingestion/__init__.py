@@ -8,6 +8,12 @@ from backend.ingestion.decompression import DecompressionBombGuard
 from backend.ingestion.fact_extractor import FactExtractor, RawClaimExtraction, SectionExtractionPayload
 from backend.ingestion.injection_scrubber import InjectionScrubber, ScrubResult
 from backend.ingestion.magic_bytes import check_magic_bytes
+from backend.ingestion.markdown_store import (
+    MarkdownProjectStore,
+    ParsedProfile,
+    ParsedProject,
+    VaultSyncResult,
+)
 from backend.ingestion.pii_scrubber import PIIScrubber
 
 __all__ = [
@@ -25,4 +31,8 @@ __all__ = [
     "FactExtractor",
     "RawClaimExtraction",
     "SectionExtractionPayload",
+    "MarkdownProjectStore",
+    "ParsedProject",
+    "ParsedProfile",
+    "VaultSyncResult",
 ]

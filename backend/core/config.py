@@ -34,6 +34,14 @@ class Settings(BaseSettings):
         default=Path("./vault"),
         description="Directory for sealed, immutable document artifacts.",
     )
+    projects_dir: Path = Field(
+        default=Path("./projects"),
+        description="Local directory containing user project markdown files.",
+    )
+    about_me_path: Path = Field(
+        default=Path("./about_me.md"),
+        description="Path to user's about_me.md profile file.",
+    )
 
     # Local LLM Runtime (Ollama)
     ollama_base_url: str = Field(

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from backend.api.middleware.auth import SessionTokenMiddleware
 from backend.api.routes.health import router as health_router
+from backend.api.routes.vault import router as vault_router
 from backend.api.websocket.handler import router as websocket_router
 from backend.core.config import Settings, get_settings
 from backend.core.exceptions import AppError
@@ -85,6 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # 3. Register Routers
     app.include_router(health_router)
     app.include_router(websocket_router)
+    app.include_router(vault_router)
 
     # 4. Global Exception Handlers
     @app.exception_handler(AppError)
