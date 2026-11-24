@@ -61,6 +61,10 @@ class Settings(BaseSettings):
         default=True,
         description="Whether the logging processor actively redacts phone/email/PII patterns.",
     )
+    anonymized_mode: bool = Field(
+        default=True,
+        description="When True, user PII is redacted from text before passing to the local LLM context.",
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",
