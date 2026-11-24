@@ -3,6 +3,11 @@ backend/intelligence — Job Intelligence and Evidence Matching Pipeline.
 """
 
 from backend.intelligence.gap_detector import GapDetector
+from backend.intelligence.gap_guard import (
+    FramingSuggestion,
+    GapGuard,
+    GapValidationReport,
+)
 from backend.intelligence.jd_analyzer import (
     ExtractedRequirement,
     JDAnalysisPayload,
@@ -16,4 +21,7 @@ __all__ = [
     "ExtractedRequirement",
     "EvidenceMatcher",
     "GapDetector",
+    "GapGuard",
+    "FramingSuggestion",
+    "GapValidationReport",
 ]
