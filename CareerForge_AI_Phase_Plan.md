@@ -198,7 +198,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 ---
 
 ## Phase 4 — Non-AI Technical Resume & Cover Letter Generation Engine
-**Status:** `IN PROGRESS` on `feat/phase-4-Non-AI` (122 unit & integration tests passing)
+**Status:** `IN PROGRESS` on `feat/phase-4-Non-AI` (132 unit & integration tests passing)
 
 **Goal:** Generate deeply technical, ATS-optimized, natural human-sounding resumes and cover letters strictly grounded in candidate project evidence.
 
@@ -212,7 +212,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
   - `backend/generation/resume_generator.py`
   - `backend/generation/prompts/draft_technical_bullet.j2`
 
-### 4.2 — Anti-AI Tone & Trope Scrubber (The "Non-AI" Guardrail)
+### 4.2 — Anti-AI Tone & Trope Scrubber (The "Non-AI" Guardrail) (`COMPLETE`)
 - Enforces strict stylistic rules that ban robotic AI language:
   - Banned words/phrases: *"spearheaded"*, *"synergy"*, *"testament to"*, *"pivotal role"*, *"results-driven professional"*, *"passionate about"*, *"delve"*, *"leverage"*.
   - Bans repetitive sentence structures (e.g. 5 bullets in a row starting with *"Spearheaded the..."*).

@@ -1,0 +1,266 @@
+# banned_ai_tropes.yml — CVents.AI
+# Style & Anti-AI Tone Guardrail Rules (Phase 4.2)
+# Enforces authentic, non-AI engineering voice across resumes and cover letters.
+version: "1.0.0"
+updated_at: "2026-11-24"
+
+# -----------------------------------------------------------------------------
+# 1. BANNED AI WORDS (Single tokens heavily associated with LLM prose)
+# -----------------------------------------------------------------------------
+banned_words:
+  - word: "spearheaded"
+    severity: "ERROR"
+    reason: "Heavily overused AI resume cliché. Use concrete verbs: Architected, Implemented, Engineered."
+    replacement: "Architected / Engineered"
+
+  - word: "spearheading"
+    severity: "ERROR"
+    reason: "AI cliché. Use active technical verbs."
+    replacement: "Leading / Designing"
+
+  - word: "synergy"
+    severity: "ERROR"
+    reason: "Vague corporate jargon. Specify the technical integration or protocol."
+    replacement: "Integration / Interoperability"
+
+  - word: "synergies"
+    severity: "ERROR"
+    reason: "Vague corporate jargon. Specify the technical integration."
+    replacement: "Integrations / System couplings"
+
+  - word: "delve"
+    severity: "ERROR"
+    reason: "Classic LLM tell. Never used by practicing engineers in technical resumes."
+    replacement: "Investigated / Analyzed"
+
+  - word: "delved"
+    severity: "ERROR"
+    reason: "Classic LLM tell. Use Profiling, Benchmarking, or Investigating."
+    replacement: "Profiled / Benchmarked"
+
+  - word: "delving"
+    severity: "ERROR"
+    reason: "Classic LLM tell."
+    replacement: "Analyzing / Investigating"
+
+  - word: "leverage"
+    severity: "ERROR"
+    reason: "Overused buzzword. State the concrete mechanism (e.g. 'using', 'applying', 'integrating')."
+    replacement: "Used / Integrated / Applied"
+
+  - word: "leveraged"
+    severity: "ERROR"
+    reason: "Overused buzzword. Replace with specific technical action."
+    replacement: "Integrated / Employed / Applied"
+
+  - word: "leveraging"
+    severity: "ERROR"
+    reason: "Overused buzzword."
+    replacement: "Utilizing / Employing"
+
+  - word: "tapestry"
+    severity: "ERROR"
+    reason: "Hallmark AI metaphor. Inappropriate for technical documentation."
+    replacement: "Architecture / Ecosystem"
+
+  - word: "beacon"
+    severity: "ERROR"
+    reason: "Hyperbolic AI flourish."
+    replacement: "Standard / Reference"
+
+  - word: "game-changer"
+    severity: "ERROR"
+    reason: "Hyperbolic fluff. State the quantified metric or tradeoff."
+    replacement: "Quantified improvement"
+
+  - word: "transformative"
+    severity: "ERROR"
+    reason: "Inflated subjective claim without engineering substance."
+    replacement: "Measurable architectural shift"
+
+  - word: "plethora"
+    severity: "ERROR"
+    reason: "Overly ornate LLM vocabulary."
+    replacement: "Multiple / Set of"
+
+  - word: "myriad"
+    severity: "ERROR"
+    reason: "Overly ornate LLM vocabulary."
+    replacement: "Various / Diverse"
+
+  - word: "fostered"
+    severity: "WARNING"
+    reason: "Passive corporate speak when describing technical achievements."
+    replacement: "Established / Automated"
+
+  - word: "harnessed"
+    severity: "ERROR"
+    reason: "Ornate LLM verb. State direct system usage."
+    replacement: "Utilized / Deployed"
+
+  - word: "empowered"
+    severity: "WARNING"
+    reason: "Vague management buzzword. State system capability."
+    replacement: "Enabled / Automated"
+
+  - word: "seamless"
+    severity: "WARNING"
+    reason: "Empty claim unless backed by SLA or zero-downtime metric."
+    replacement: "Zero-downtime / Automated"
+
+  - word: "seamlessly"
+    severity: "WARNING"
+    reason: "Empty adverb. Show the architecture that avoids disruption."
+    replacement: "Without interruption / Via blue-green deployment"
+
+  - word: "holistic"
+    severity: "WARNING"
+    reason: "Vague consultant speak."
+    replacement: "End-to-end / Full-system"
+
+  - word: "crucial"
+    severity: "WARNING"
+    reason: "Subjective filler word."
+    replacement: "Essential / Critical-path"
+
+# -----------------------------------------------------------------------------
+# 2. BANNED AI PHRASES & CLICHÉS
+# -----------------------------------------------------------------------------
+banned_phrases:
+  - phrase: "testament to"
+    severity: "ERROR"
+    reason: "Pompous AI stock phrase."
+    replacement: "Demonstrating / Evidencing"
+
+  - phrase: "pivotal role"
+    severity: "ERROR"
+    reason: "Inflated, unquantified resume cliché."
+    replacement: "Led design of / Owned"
+
+  - phrase: "results-driven professional"
+    severity: "ERROR"
+    reason: "Universal AI summary cliché with zero technical content."
+    replacement: "Systems engineer / Backend developer"
+
+  - phrase: "results-driven"
+    severity: "ERROR"
+    reason: "Empty buzzword."
+    replacement: "Quantified technical focus"
+
+  - phrase: "passionate about"
+    severity: "ERROR"
+    reason: "Emotional filler. Show passion through concrete open-source or deep systems work."
+    replacement: "Focusing on / Specializing in"
+
+  - phrase: "passionate developer"
+    severity: "ERROR"
+    reason: "Cliche persona descriptor."
+    replacement: "Software engineer"
+
+  - phrase: "in today's fast-paced world"
+    severity: "ERROR"
+    reason: "High-school essay opening generated by untuned LLMs."
+    replacement: "In distributed environments / In high-throughput systems"
+
+  - phrase: "hit the ground running"
+    severity: "ERROR"
+    reason: "Trite corporate idiom."
+    replacement: "Rapidly onboard / Immediately contribute"
+
+  - phrase: "cutting-edge technology"
+    severity: "ERROR"
+    reason: "Generic buzzword. Name the exact tool, version, or protocol."
+    replacement: "Name the exact technology"
+
+  - phrase: "cutting-edge"
+    severity: "WARNING"
+    reason: "Vague buzzword. State the actual framework or protocol."
+    replacement: "Modern / State-of-the-art"
+
+  - phrase: "deep dive"
+    severity: "WARNING"
+    reason: "Casual conversational idiom."
+    replacement: "Detailed analysis / Profiling"
+
+  - phrase: "groundbreaking solutions"
+    severity: "ERROR"
+    reason: "Hyperbolic sales pitch."
+    replacement: "Novel architecture / Optimized implementation"
+
+  - phrase: "strive for excellence"
+    severity: "ERROR"
+    reason: "Platitude with no engineering value."
+    replacement: "Omit or describe SLA/test coverage"
+
+  - phrase: "play a crucial role"
+    severity: "ERROR"
+    reason: "Vague non-specific claim."
+    replacement: "Owned / Maintained / Developed"
+
+  - phrase: "played a pivotal role"
+    severity: "ERROR"
+    reason: "Vague non-specific claim."
+    replacement: "Led / Designed"
+
+  - phrase: "at the forefront of"
+    severity: "ERROR"
+    reason: "Fluff claim."
+    replacement: "Developing / Specializing in"
+
+# -----------------------------------------------------------------------------
+# 3. WEAK & FLUFF PHRASES (Non-committal / Unclear Ownership)
+# -----------------------------------------------------------------------------
+weak_phrases:
+  - phrase: "assisted the team"
+    severity: "ERROR"
+    reason: "Minimizes contribution and obscures actual engineering work."
+    replacement: "Co-developed / Contributed"
+
+  - phrase: "assisted with"
+    severity: "ERROR"
+    reason: "Weak ownership."
+    replacement: "Engineered / Implemented"
+
+  - phrase: "helped develop"
+    severity: "ERROR"
+    reason: "Weak verb phrasing."
+    replacement: "Developed / Implemented"
+
+  - phrase: "helped with"
+    severity: "ERROR"
+    reason: "Weak verb phrasing."
+    replacement: "Designed / Configured"
+
+  - phrase: "worked on"
+    severity: "ERROR"
+    reason: "Passive and imprecise. State what was built, refactored, or tuned."
+    replacement: "Constructed / Refactored / Engineered"
+
+  - phrase: "responsible for"
+    severity: "ERROR"
+    reason: "Job description language, not achievement language."
+    replacement: "Owned / Maintained / Monitored"
+
+  - phrase: "collaborated with team to"
+    severity: "WARNING"
+    reason: "Can dilute individual engineering agency."
+    replacement: "Partnered with engineers to / Co-designed"
+
+  - phrase: "various tasks"
+    severity: "ERROR"
+    reason: "Unacceptable vagueness."
+    replacement: "Specify concrete components"
+
+  - phrase: "general bug fixes"
+    severity: "ERROR"
+    reason: "Generic fluff. Name the subsystem or defect class resolved."
+    replacement: "Resolved memory leaks / Patched race conditions"
+
+# -----------------------------------------------------------------------------
+# 4. STRUCTURAL LINTING RULES
+# -----------------------------------------------------------------------------
+structural_rules:
+  max_consecutive_same_verb: 1       # Ban 2+ consecutive bullets starting with identical verb
+  max_verb_reuse_percentage: 35.0    # No single verb should represent >35% of all bullets
+  min_bullet_length: 20
+  max_bullet_length: 250
