@@ -158,7 +158,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 ## Phase 3 — Job Intelligence & Evidence Matching Engine
 **Goal:** Ingest a target Job Description (text or file), extract required skills and seniority level, and intelligently match them against real project evidence from the user's Markdown vault while strictly preventing hallucinations.
 
-### 3.1 — Job Description Analyzer
+### 3.1 — Job Description Analyzer (`COMPLETE`)
 - Accepts raw text pasted into UI or file upload (PDF/TXT/MD).
 - LLM extraction prompt with GBNF grammar extracts:
   - Job title, company name, domain.
@@ -169,6 +169,7 @@ Phase 8  ─── Evals, Windows MSI Packaging & Release            [Golden Ben
 - **Files:**
   - `backend/intelligence/jd_analyzer.py`
   - `backend/intelligence/prompts/analyze_jd.j2`
+  - `backend/api/routes/jobs.py`
 
 ### 3.2 — Evidence Matching Engine (Fact Grounding)
 - Matches target JD requirements against candidate's real project evidence:
