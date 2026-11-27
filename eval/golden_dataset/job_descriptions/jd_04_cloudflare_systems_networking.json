@@ -1,8 +1,0 @@
-{
-  "id": "JD-04",
-  "company": "Cloudflare",
-  "role": "Systems & Network Security Engineer - eBPF",
-  "seniority": "Senior",
-  "target_skills": ["C", "eBPF", "XDP", "Linux Kernel", "Networking", "DDoS Mitigation"],
-  "raw_text": "Cloudflare is looking for an experienced Systems & Network Security Engineer to build edge packet inspection mechanisms. Requirements: Proficient in restricted C and Linux kernel internals, extensive practical experience developing eBPF and XDP programs for line-rate packet filtering, deep knowledge of TCP/IP stack internals, and experience designing userspace control planes in Go or Rust to manage kernel BPF maps."
-}

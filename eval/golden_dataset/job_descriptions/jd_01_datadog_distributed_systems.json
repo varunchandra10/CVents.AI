@@ -1,8 +1,0 @@
-{
-  "id": "JD-01",
-  "company": "Datadog",
-  "role": "Principal Distributed Systems Engineer",
-  "seniority": "Principal",
-  "target_skills": ["Go", "Raft", "Distributed Systems", "Kafka", "PostgreSQL", "Concurrency"],
-  "raw_text": "Datadog is seeking a Principal Distributed Systems Engineer to scale our global telemetry processing infrastructure. You will be responsible for designing high-throughput consensus systems, managing leader elections across multi-region clusters, and scaling our streaming pipelines. Requirements: Deep expertise in Go or C++, demonstrated experience implementing or operating consensus algorithms such as Raft or Paxos, and proven capability optimizing high-throughput Kafka streaming pipelines and PostgreSQL storage backends."
-}

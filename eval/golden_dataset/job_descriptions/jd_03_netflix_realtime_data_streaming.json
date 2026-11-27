@@ -1,8 +1,0 @@
-{
-  "id": "JD-03",
-  "company": "Netflix",
-  "role": "Senior Real-Time Streaming Platform Engineer",
-  "seniority": "Senior",
-  "target_skills": ["Kafka", "Streaming", "Go", "Concurrency", "Protobuf", "Distributed Systems"],
-  "raw_text": "Netflix is seeking a Senior Real-Time Streaming Platform Engineer to build our next-generation data ingestion backbone. Requirements: 5+ years experience building large-scale streaming systems handling hundreds of thousands of events per second with Apache Kafka, mastery of concurrent programming in Go or Java (worker pools, backpressure, lock-free queues), and experience optimizing Protocol Buffers serialization for wire-speed performance."
-}

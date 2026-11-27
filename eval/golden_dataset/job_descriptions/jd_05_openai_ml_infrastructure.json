@@ -1,8 +1,0 @@
-{
-  "id": "JD-05",
-  "company": "OpenAI",
-  "role": "Machine Learning Infrastructure Engineer - Vector Retrieval",
-  "seniority": "Senior",
-  "target_skills": ["C++", "Python", "Vector Search", "HNSW", "SIMD", "ML Infrastructure"],
-  "raw_text": "OpenAI is hiring an ML Infrastructure Engineer to scale our vector embedding retrieval systems. Requirements: Proven experience building high-scale vector similarity search engines (HNSW, PQ, FAISS), fluency in modern C++ with SIMD vectorization (AVX2/AVX-512), and experience optimizing inference and retrieval pipelines to serve millions of embeddings with single-digit millisecond latency."
-}

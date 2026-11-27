@@ -1,8 +1,0 @@
-{
-  "id": "JD-02",
-  "company": "Stripe",
-  "role": "Staff Backend Engineer - Payments Infrastructure",
-  "seniority": "Staff",
-  "target_skills": ["Go", "Distributed Systems", "SQL", "Database Optimization", "High Availability"],
-  "raw_text": "Stripe is looking for a Staff Backend Engineer to design and scale the core transaction processing platform. Requirements: Extensive experience architecting high-availability transactional backends in Go or Java, deep knowledge of relational database query optimization (PostgreSQL schema partitioning, indexing, isolation levels), and proven track record building resilient distributed systems with strict idempotency and zero-data-loss guarantees under network partitions."
-}
