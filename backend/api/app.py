@@ -79,6 +79,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "http://127.0.0.1:1420",
             "http://localhost:3000",     # Web dev fallback
             "http://127.0.0.1:3000",
+            "http://tauri.localhost",    # Tauri v2 Windows production WebView2
+            "https://tauri.localhost",
             "tauri://localhost",
         ],
         allow_credentials=True,

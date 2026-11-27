@@ -4,8 +4,28 @@
   body {
     background-color: #0b1120;
     color: #e2e8f0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   }
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Pixelated / Voxelated Text UI */
+.font-pixel, .pixel-text {
+  font-family: 'Silkscreen', 'Pixelify Sans', 'VT323', 'JetBrains Mono', monospace;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  text-rendering: optimizeSpeed;
+  image-rendering: pixelated;
+  letter-spacing: 0.04em;
+}
+
+canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 /* Crisp pixel rendering classes */

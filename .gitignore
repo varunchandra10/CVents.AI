@@ -26,8 +26,11 @@ share/python-wheels/
 *.egg
 MANIFEST
 
-# Virtual Environments
+# Virtual Environments & Environment Variables
 .env
+.env.*
+.env.local
+*.env
 .venv
 env/
 venv/
@@ -84,3 +87,12 @@ ehthumbs_vista.db
 *.sublime-workspace
 *.swp
 *.swo
+
+# Local Development, Scratch, Mockups, Tests & Eval
+tests/
+scripts/
+scratch/
+mockups/
+eval/
+scratch_check_sky.js
+scratch_inspect_world_sections.js

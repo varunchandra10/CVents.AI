@@ -20,6 +20,13 @@ from backend.core.config import Settings, get_settings
 from backend.core.logging import get_logger
 from backend.core.security import verify_session_token
 
+# Optional Windows ConPTY support via pywinpty
+try:
+    import winpty
+    HAS_WINPTY = True
+except ImportError:
+    HAS_WINPTY = False
+
 router = APIRouter(tags=["terminal"])
 logger = get_logger("cvents.api.terminal")
 
@@ -127,6 +134,57 @@ async def terminal_websocket_endpoint(websocket: WebSocket) -> None:
     env = os.environ.copy()
     env["TERM"] = "xterm-256color"
     env["PYTHONUNBUFFERED"] = "1"
+
+    # Check for optional Windows ConPTY support via pywinpty
+    if sys.platform == "win32" and HAS_WINPTY:
+        try:
+            pty = winpty.PtyProcess.spawn(
+                ["powershell.exe", "-NoLogo", "-ExecutionPolicy", "Bypass"],
+                cwd=str(WORKSPACE_ROOT),
+                env=env,
+            )
+            banner = (
+                "\r\n\x1b[1;36m=== CVents.AI In-App Terminal [ConPTY Active] ===\x1b[0m\r\n"
+                f"\x1b[90mWorkspace: {WORKSPACE_ROOT}\x1b[0m\r\n"
+                "\x1b[90mCommands: pip install ..., ollama list, python -m pytest tests -q, etc.\x1b[0m\r\n\r\n"
+            )
+            await websocket.send_text(banner)
+
+            loop = asyncio.get_running_loop()
+
+            async def pty_out() -> None:
+                try:
+                    while pty.isalive():
+                        chunk = await loop.run_in_executor(None, pty.read, 1024)
+                        if not chunk:
+                            break
+                        await websocket.send_text(chunk)
+                except Exception:
+                    pass
+
+            async def pty_in() -> None:
+                try:
+                    while pty.isalive():
+                        msg = await websocket.receive_text()
+                        try:
+                            parsed = json.loads(msg)
+                            if isinstance(parsed, dict) and parsed.get("type") == "input":
+                                msg = parsed.get("data", "")
+                        except Exception:
+                            pass
+                        pty.write(msg)
+                except Exception:
+                    pass
+
+            t1 = asyncio.create_task(pty_out())
+            t2 = asyncio.create_task(pty_in())
+            await asyncio.wait([t1, t2], return_when=asyncio.FIRST_COMPLETED)
+            t1.cancel()
+            t2.cancel()
+            pty.terminate(force=True)
+            return
+        except Exception as pty_err:
+            logger.warning("conpty_spawn_failed_fallback_to_pipe", error=str(pty_err))
 
     if sys.platform == "win32":
         shell_binary = "powershell.exe"

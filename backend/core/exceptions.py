@@ -81,6 +81,16 @@ class OllamaError(AppError):
         super().__init__(message=message, code=code, status_code=status_code)
 
 
+class CloudAPIBlockedError(AppError):
+    """Raised when an attempt is made to call a cloud API while in local testing mode."""
+
+    def __init__(
+        self,
+        message: str = "Cloud API access is disabled during testing. All inference must run on local Ollama.",
+    ) -> None:
+        super().__init__(message=message, code="CLOUD_API_BLOCKED", status_code=403)
+
+
 class DBError(AppError):
     """Raised on SQLite database connection or referential integrity errors."""
 

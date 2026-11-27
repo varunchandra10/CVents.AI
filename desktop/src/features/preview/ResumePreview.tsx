@@ -6,7 +6,13 @@ import {
   FileText,
   FileCode,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
+import {
+  downloadResumePdf,
+  downloadResumeDocx,
+  saveBlobToFile,
+} from "../../api/client";
 
 export interface ResumeBullet {
   text: string;
@@ -49,6 +55,8 @@ export const ResumePreview: FC<ResumePreviewProps> = ({
 }) => {
   const [copied, setCopied] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<"formatted" | "markdown" | "typst">("formatted");
+  const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const [isExportingDocx, setIsExportingDocx] = useState<boolean>(false);
 
   const generateMarkdownString = (): string => {
     let md = `# ${resume.candidate_name}\n`;
@@ -79,14 +87,39 @@ export const ResumePreview: FC<ResumePreviewProps> = ({
 
   const handleDownloadBlob = (content: string, filename: string, type: string) => {
     const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    saveBlobToFile(blob, filename);
+  };
+
+  const handleExportPdf = async () => {
+    setIsExportingPdf(true);
+    try {
+      const blob = await downloadResumePdf(resume);
+      const safeName = (resume.candidate_name || "Resume").replace(/\s+/g, "_");
+      saveBlobToFile(blob, `${safeName}_Resume.pdf`);
+    } catch (err) {
+      console.error("Failed to compile Typst PDF:", err);
+      handleDownloadBlob(
+        `% ATS Single-Column Typst Document\n${generateMarkdownString()}`,
+        "resume.typ",
+        "text/plain"
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  const handleExportDocx = async () => {
+    setIsExportingDocx(true);
+    try {
+      const blob = await downloadResumeDocx(resume);
+      const safeName = (resume.candidate_name || "Resume").replace(/\s+/g, "_");
+      saveBlobToFile(blob, `${safeName}_Resume.docx`);
+    } catch (err) {
+      console.error("Failed to compile Word DOCX:", err);
+      handleDownloadBlob(generateMarkdownString(), "resume.md", "text/markdown");
+    } finally {
+      setIsExportingDocx(false);
+    }
   };
 
   return (
@@ -156,33 +189,31 @@ export const ResumePreview: FC<ResumePreviewProps> = ({
           </button>
 
           <button
-            onClick={() =>
-              handleDownloadBlob(
-                `% ATS Single-Column Typst Document\n${generateMarkdownString()}`,
-                "resume.pdf",
-                "application/pdf"
-              )
-            }
-            className="px-2.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 transition-colors"
-            title="Download Single-Column Typst PDF"
+            onClick={handleExportPdf}
+            disabled={isExportingPdf}
+            className="px-2.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 transition-colors disabled:opacity-50"
+            title="Download Real ATS Single-Column Typst PDF"
           >
-            <Download className="w-3 h-3 text-emerald-400" />
-            PDF
+            {isExportingPdf ? (
+              <Loader2 className="w-3 h-3 text-emerald-400 animate-spin" />
+            ) : (
+              <Download className="w-3 h-3 text-emerald-400" />
+            )}
+            {isExportingPdf ? "COMPILING..." : "PDF"}
           </button>
 
           <button
-            onClick={() =>
-              handleDownloadBlob(
-                generateMarkdownString(),
-                "resume.docx",
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              )
-            }
-            className="px-2.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 transition-colors"
-            title="Download ATS-Friendly DOCX Document"
+            onClick={handleExportDocx}
+            disabled={isExportingDocx}
+            className="px-2.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 transition-colors disabled:opacity-50"
+            title="Download Real ATS-Friendly DOCX Document"
           >
-            <FileText className="w-3 h-3 text-amber-400" />
-            DOCX
+            {isExportingDocx ? (
+              <Loader2 className="w-3 h-3 text-amber-400 animate-spin" />
+            ) : (
+              <FileText className="w-3 h-3 text-amber-400" />
+            )}
+            {isExportingDocx ? "COMPILING..." : "DOCX"}
           </button>
 
           {/* Human Review Approval */}

@@ -50,10 +50,25 @@ impl SidecarWatchdog {
         let python = self.find_python_executable(workspace_root);
         eprintln!("[Sidecar Watchdog] Launching Python backend using: {:?}", python);
 
+        // Detect if executable is a standalone pre-compiled binary (PyInstaller/binary distribution)
+        // or a python interpreter that requires `-m backend.main`.
+        let is_standalone_binary = {
+            let file_name = python
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_lowercase();
+            file_name == "careerforge-backend.exe"
+                || file_name == "backend.exe"
+                || file_name == "careerforge-backend"
+                || file_name == "backend"
+        };
+
         let mut cmd = Command::new(&python);
-        cmd.arg("-m")
-            .arg("backend.main")
-            .current_dir(workspace_root)
+        if !is_standalone_binary {
+            cmd.arg("-m").arg("backend.main");
+        }
+        cmd.current_dir(workspace_root)
             .env("SESSION_TOKEN", &self.session_token)
             .env("HOST", "127.0.0.1")
             .env("PORT", self.port.to_string())

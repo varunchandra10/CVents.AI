@@ -6,7 +6,13 @@ import {
   FileText,
   FileCode,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
+import {
+  downloadCoverLetterPdf,
+  downloadCoverLetterDocx,
+  saveBlobToFile,
+} from "../../api/client";
 
 export interface CoverLetterData {
   candidate_name: string;
@@ -39,6 +45,8 @@ export const CoverLetterPreview: FC<CoverLetterPreviewProps> = ({
   className = "",
 }) => {
   const [copied, setCopied] = useState<boolean>(false);
+  const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const [isExportingDocx, setIsExportingDocx] = useState<boolean>(false);
 
   const generateMarkdownString = (): string => {
     return `# ${coverLetter.candidate_name}
@@ -70,14 +78,39 @@ ${coverLetter.candidate_name}
 
   const handleDownloadBlob = (content: string, filename: string, type: string) => {
     const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    saveBlobToFile(blob, filename);
+  };
+
+  const handleExportPdf = async () => {
+    setIsExportingPdf(true);
+    try {
+      const blob = await downloadCoverLetterPdf(coverLetter);
+      const safeCompany = (coverLetter.company_name || "Company").replace(/\s+/g, "_");
+      saveBlobToFile(blob, `Cover_Letter_${safeCompany}.pdf`);
+    } catch (err) {
+      console.error("Failed to compile Typst cover letter PDF:", err);
+      handleDownloadBlob(
+        `% Typst Single-Column Cover Letter\n${generateMarkdownString()}`,
+        "cover_letter.typ",
+        "text/plain"
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  const handleExportDocx = async () => {
+    setIsExportingDocx(true);
+    try {
+      const blob = await downloadCoverLetterDocx(coverLetter);
+      const safeCompany = (coverLetter.company_name || "Company").replace(/\s+/g, "_");
+      saveBlobToFile(blob, `Cover_Letter_${safeCompany}.docx`);
+    } catch (err) {
+      console.error("Failed to compile cover letter DOCX:", err);
+      handleDownloadBlob(generateMarkdownString(), "cover_letter.md", "text/markdown");
+    } finally {
+      setIsExportingDocx(false);
+    }
   };
 
   return (
@@ -121,33 +154,31 @@ ${coverLetter.candidate_name}
           </button>
 
           <button
-            onClick={() =>
-              handleDownloadBlob(
-                `% Typst Single-Column Cover Letter\n${generateMarkdownString()}`,
-                "cover_letter.pdf",
-                "application/pdf"
-              )
-            }
-            className="px-2.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 transition-colors"
-            title="Download PDF"
+            onClick={handleExportPdf}
+            disabled={isExportingPdf}
+            className="px-2.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 transition-colors disabled:opacity-50"
+            title="Download Real ATS Single-Column Typst PDF"
           >
-            <Download className="w-3 h-3 text-emerald-400" />
-            PDF
+            {isExportingPdf ? (
+              <Loader2 className="w-3 h-3 text-emerald-400 animate-spin" />
+            ) : (
+              <Download className="w-3 h-3 text-emerald-400" />
+            )}
+            {isExportingPdf ? "COMPILING..." : "PDF"}
           </button>
 
           <button
-            onClick={() =>
-              handleDownloadBlob(
-                generateMarkdownString(),
-                "cover_letter.docx",
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              )
-            }
-            className="px-2.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 transition-colors"
-            title="Download DOCX"
+            onClick={handleExportDocx}
+            disabled={isExportingDocx}
+            className="px-2.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1 transition-colors disabled:opacity-50"
+            title="Download Real ATS-Friendly DOCX Document"
           >
-            <FileText className="w-3 h-3 text-amber-400" />
-            DOCX
+            {isExportingDocx ? (
+              <Loader2 className="w-3 h-3 text-amber-400 animate-spin" />
+            ) : (
+              <FileText className="w-3 h-3 text-amber-400" />
+            )}
+            {isExportingDocx ? "COMPILING..." : "DOCX"}
           </button>
 
           {/* Human Review Approval */}

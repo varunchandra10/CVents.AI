@@ -40,8 +40,8 @@ nlp = [
 ]
 
 [project.scripts]
-cvent = "backend.cli.app:app"
-cvents = "backend.cli.app:app"
+cvent = "backend.cli:main"
+cvents = "backend.cli:main"
 
 [tool.ruff]
 target-version = "py311"

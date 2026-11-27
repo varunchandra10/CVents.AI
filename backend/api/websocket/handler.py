@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
 from backend.api.websocket.manager import get_connection_manager
-from backend.core.config import get_settings
+from backend.core.config import Settings, get_settings
 from backend.core.event_bus import get_event_bus
 from backend.core.logging import get_logger
 from backend.core.security import verify_session_token

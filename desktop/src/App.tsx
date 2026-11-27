@@ -1,11 +1,17 @@
-import { FC, useEffect, useState } from "react";
-import { fetchHealth, getSessionToken, StackHealthResponse } from "./api/client";
+import { FC, useEffect, useState, useCallback } from "react";
+import {
+  fetchHealth,
+  getSessionToken,
+  StackHealthResponse,
+  WS_BASE_URL,
+  API_HOST,
+} from "./api/client";
 import { AgentFactoryCanvas } from "./features/factory/AgentFactoryCanvas";
 import { GenerationShowcase } from "./features/preview/GenerationShowcase";
 import { TerminalDrawer } from "./features/terminal/TerminalDrawer";
 import { TerminalIcon } from "./features/terminal/TerminalIcon";
 import { FirstLaunchWizard } from "./features/wizard/FirstLaunchWizard";
-import { Activity, Cpu, FileText, HelpCircle, RefreshCw, Server, Shield } from "lucide-react";
+import { RefreshCw, Server } from "lucide-react";
 
 export default function App(): JSX.Element {
   const [activeTab, setActiveTab] = useState<"factory" | "review" | "health">("factory");
@@ -50,7 +56,7 @@ export default function App(): JSX.Element {
     let ws: WebSocket | null = null;
     const connectWs = async () => {
       const token = await getSessionToken();
-      const wsUrl = `ws://127.0.0.1:8000/ws/workflow/dashboard-init?token=${token}`;
+      const wsUrl = `${WS_BASE_URL}/ws/workflow/dashboard-init?token=${token}`;
       try {
         ws = new WebSocket(wsUrl);
         ws.onopen = () => setWsStatus("connected");
@@ -79,109 +85,41 @@ export default function App(): JSX.Element {
     };
   }, []);
 
+  const handleViewArtifacts = useCallback(() => {
+    setActiveTab("review");
+  }, []);
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
-      {/* Top Application Bar */}
-      <header className="h-12 border-b border-slate-800 bg-slate-900/90 px-5 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-sm bg-sky-400" />
-            <span className="font-mono font-bold text-sm tracking-wider text-slate-100">
-              CVENTS.AI
-            </span>
-          </div>
-
-          <nav className="flex items-center gap-1">
-            <button
-              onClick={() => setActiveTab("factory")}
-              className={`px-3 py-1 rounded text-xs font-mono font-medium flex items-center gap-1.5 transition-colors ${
-                activeTab === "factory"
-                  ? "bg-sky-950/90 text-sky-300 border border-sky-800"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
-              }`}
-            >
-              <Cpu className="w-3.5 h-3.5" />
-              Agent Factory
-            </button>
-            <button
-              onClick={() => setActiveTab("review")}
-              className={`px-3 py-1 rounded text-xs font-mono font-medium flex items-center gap-1.5 transition-colors ${
-                activeTab === "review"
-                  ? "bg-sky-950/90 text-sky-300 border border-sky-800"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              Review &amp; Artifacts
-            </button>
-            <button
-              onClick={() => setActiveTab("health")}
-              className={`px-3 py-1 rounded text-xs font-mono font-medium flex items-center gap-1.5 transition-colors ${
-                activeTab === "health"
-                  ? "bg-sky-950/90 text-sky-300 border border-sky-800"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
-              }`}
-            >
-              <Activity className="w-3.5 h-3.5" />
-              Monolith Health
-            </button>
-          </nav>
-        </div>
-
-        {/* Status Indicators */}
-        <div className="flex items-center gap-4 text-xs font-mono">
-          <div className="hidden sm:flex items-center gap-1.5 text-slate-400">
-            <Shield className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Air-Gapped:</span>
-            <span className="text-slate-300">Loopback Only</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                wsStatus === "connected" ? "bg-emerald-400" : "bg-rose-500"
-              }`}
-            />
-            <span className="text-slate-400 text-[11px] uppercase">{wsStatus}</span>
-          </div>
-
-          <button
-            onClick={() => setShowWizard(true)}
-            title="Open First-Launch System Setup Wizard"
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono text-slate-400 hover:text-slate-200 border border-slate-800 hover:bg-slate-800/80 transition-colors"
-          >
-            <HelpCircle className="w-3.5 h-3.5 text-sky-400" />
-            <span>Wizard</span>
-          </button>
-
-          <TerminalIcon
-            isOpen={isTerminalOpen}
-            onClick={() => setIsTerminalOpen(!isTerminalOpen)}
-          />
-        </div>
-      </header>
-
-      {/* Main Body */}
-      <main className="flex-1 overflow-auto">
+    <div className="w-screen h-screen bg-[#050811] text-slate-100 flex flex-col font-sans overflow-hidden select-none">
+      {/* Main Body - Full Screen Agent Factory */}
+      <main className="w-full h-full flex-1 overflow-hidden relative">
         {activeTab === "factory" ? (
-          <AgentFactoryCanvas onViewArtifacts={() => setActiveTab("review")} />
+          <AgentFactoryCanvas onViewArtifacts={handleViewArtifacts} />
         ) : activeTab === "review" ? (
-          <GenerationShowcase />
+          <GenerationShowcase onBack={() => setActiveTab("factory")} />
         ) : (
-          <div className="max-w-4xl mx-auto p-6 flex flex-col gap-5">
+          <div className="max-w-4xl mx-auto p-6 flex flex-col gap-5 overflow-auto h-full">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div>
-                <h2 className="text-lg font-bold font-mono text-sky-400">
-                  Local Monolith Stack Health
-                </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Phase 1 Desktop Shell & Sidecar Watchdog Verification
-                </p>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setActiveTab("factory")}
+                  className="px-3 py-1.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono font-medium text-sky-400 hover:text-sky-300 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                >
+                  ← Back to Factory
+                </button>
+                <div>
+                  <h2 className="text-lg font-bold font-mono text-sky-400">
+                    Local Monolith Stack Health
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Phase 1 Desktop Shell &amp; Sidecar Watchdog Verification
+                  </p>
+                </div>
               </div>
               <button
                 onClick={refreshHealth}
                 disabled={loading}
-                className="px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                className="px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
                 {loading ? "Checking..." : "Refresh"}
@@ -250,8 +188,9 @@ export default function App(): JSX.Element {
                   status={health.status}
                   isHealthy={health.status === "OK"}
                   items={[
-                    { label: "Binding", value: "127.0.0.1:8000" },
+                    { label: "Binding", value: API_HOST },
                     { label: "Security", value: "Air-Gapped Loopback" },
+                    { label: "WebSocket", value: wsStatus.toUpperCase() },
                     {
                       label: "Last Ping",
                       value: lastPing ? new Date(lastPing).toLocaleTimeString() : "Pending",
@@ -263,6 +202,14 @@ export default function App(): JSX.Element {
           </div>
         )}
       </main>
+
+      {/* Floating Pixelated Terminal Drawer Toggle on Left (Aligned with Terminal Window Top) */}
+      <div className="fixed left-4 top-[22%] z-40">
+        <TerminalIcon
+          isOpen={isTerminalOpen}
+          onClick={() => setIsTerminalOpen(!isTerminalOpen)}
+        />
+      </div>
 
       {/* Embedded In-App Terminal Drawer */}
       <TerminalDrawer

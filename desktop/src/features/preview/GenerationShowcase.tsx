@@ -2,7 +2,7 @@ import { FC, useEffect, useState } from "react";
 import { ResumePreview, ResumeData } from "./ResumePreview";
 import { CoverLetterPreview, CoverLetterData } from "./CoverLetterPreview";
 import { EvidenceInspector, EvidenceDetail } from "./EvidenceInspector";
-import { getSessionToken } from "../../api/client";
+import { getSessionToken, API_BASE_URL } from "../../api/client";
 import {
   FileText,
   Mail,
@@ -118,7 +118,11 @@ const FALLBACK_COVER_LETTER: CoverLetterData = {
   evidence_ids_cited: ["EVD-2026-0001", "EVD-2026-0002", "EVD-2026-0003"],
 };
 
-export const GenerationShowcase: FC = () => {
+interface GenerationShowcaseProps {
+  onBack?: () => void;
+}
+
+export const GenerationShowcase: FC<GenerationShowcaseProps> = ({ onBack }) => {
   const [activeTab, setActiveTab] = useState<"resume" | "cover_letter">("resume");
   const [activeEvidenceId, setActiveEvidenceId] = useState<string | null>("EVD-2026-0001");
   const [resumeData, setResumeData] = useState<ResumeData>(FALLBACK_RESUME);
@@ -131,7 +135,7 @@ export const GenerationShowcase: FC = () => {
     const loadShowcase = async () => {
       try {
         const token = await getSessionToken();
-        const res = await fetch("http://127.0.0.1:8000/generation/showcase-data", {
+        const res = await fetch(`${API_BASE_URL}/generation/showcase-data`, {
           headers: token ? { "X-Session-Token": token } : {},
         });
         if (res.ok) {
@@ -152,16 +156,27 @@ export const GenerationShowcase: FC = () => {
     <div className="w-full flex flex-col gap-4 p-6 bg-slate-950 text-slate-100 min-h-screen">
       {/* Top Banner & Mode Selector */}
       <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-slate-800 gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-emerald-400" />
-            <h1 className="text-xl font-bold font-mono tracking-tight text-slate-100">
-              LIVE GENERATION SHOWCASE &amp; EVIDENCE INSPECTOR
-            </h1>
+        <div className="flex items-center gap-4">
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="px-3 py-1.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono font-medium text-sky-400 hover:text-sky-300 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+              title="Return to Multi-Agent Factory"
+            >
+              ← Back to Factory
+            </button>
+          )}
+          <div>
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-400" />
+              <h1 className="text-xl font-bold font-mono tracking-tight text-slate-100">
+                LIVE GENERATION SHOWCASE &amp; EVIDENCE INSPECTOR
+              </h1>
+            </div>
+            <p className="text-xs text-slate-400 mt-1 font-mono">
+              Ground-Truth Auditing, Anti-AI Linter Guardrails &amp; Human Approval Gate
+            </p>
           </div>
-          <p className="text-xs text-slate-400 mt-1 font-mono">
-            Ground-Truth Auditing, Anti-AI Linter Guardrails &amp; Human Approval Gate
-          </p>
         </div>
 
         {/* Tab switcher: Resume vs Cover Letter */}

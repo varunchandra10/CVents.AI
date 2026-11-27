@@ -10,7 +10,7 @@ mod sidecar;
 use sidecar::SidecarWatchdog;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{Manager, WindowEvent};
+use tauri::WindowEvent;
 
 pub struct AppState {
     pub session_token: String,

@@ -6,9 +6,9 @@ Reads from environment variables and .env file using Pydantic Settings.
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -56,6 +56,24 @@ class Settings(BaseSettings):
     # File Ingestion & Armor Limits
     max_file_size_mb: int = Field(default=50, ge=1, le=100)
 
+    # LLM Provider & Cloud API Key Configuration (Configured & connected, but strictly inactive for testing)
+    llm_provider: Literal["ollama", "openrouter", "groq"] = Field(
+        default="ollama",
+        description="Active LLM provider. Locked strictly to 'ollama' during testing.",
+    )
+    use_cloud_api: bool = Field(
+        default=False,
+        description="Master kill-switch for cloud APIs. Must remain False for local Ollama testing.",
+    )
+    openrouter_api_key: str | None = Field(
+        default=None,
+        description="OpenRouter API key (connected in config, inactive while testing on local Ollama).",
+    )
+    groq_api_key: str | None = Field(
+        default=None,
+        description="Groq API key (connected in config, inactive while testing on local Ollama).",
+    )
+
     # Security & IPC Authentication
     session_token: str | None = Field(
         default=None,
@@ -75,10 +93,60 @@ class Settings(BaseSettings):
     )
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=("backend/.env", ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def parse_legacy_env_keys(cls, data: Any) -> Any:
+        """
+        Extracts OpenRouter and Groq keys even if placed loosely or in YAML style (key: value)
+        in the backend/.env file.
+        """
+        if isinstance(data, dict):
+            if not data.get("openrouter_api_key"):
+                val = data.get("OPENROUTER_API_KEY") or data.get("openrouter") or data.get("OPENROUTER")
+                if val:
+                    data["openrouter_api_key"] = str(val).strip()
+
+            if not data.get("groq_api_key"):
+                val = data.get("GROQ_API_KEY") or data.get("groq") or data.get("GROQ")
+                if val:
+                    data["groq_api_key"] = str(val).strip()
+
+        # Fallback-check the .env files directly if keys not yet populated
+        for p in ("backend/.env", ".env"):
+            env_path = Path(p)
+            if env_path.exists():
+                try:
+                    for line in env_path.read_text(encoding="utf-8").splitlines():
+                        line = line.strip()
+                        if not line or line.startswith("#"):
+                            continue
+                        sep = ":" if ":" in line and "=" not in line else ("=" if "=" in line else None)
+                        if sep:
+                            k, v = line.split(sep, 1)
+                            k, v = k.strip().lower(), v.strip()
+                            if k in ("openrouter", "openrouter_api_key") and isinstance(data, dict) and not data.get("openrouter_api_key"):
+                                data["openrouter_api_key"] = v
+                            elif k in ("groq", "groq_api_key") and isinstance(data, dict) and not data.get("groq_api_key"):
+                                data["groq_api_key"] = v
+                except Exception:
+                    pass
+
+        return data
+
+    @model_validator(mode="after")
+    def enforce_local_testing_guard(self) -> "Settings":
+        """
+        Enforces that during local testing, cloud API keys are strictly disconnected from
+        the active inference path, guaranteeing 100% of generation runs against local Ollama.
+        """
+        if not self.use_cloud_api and self.llm_provider != "ollama":
+            object.__setattr__(self, "llm_provider", "ollama")
+        return self
 
     @field_validator("host")
     @classmethod
