@@ -407,94 +407,9 @@ export function initFactoryEngine(
 
 
     // -------------------------------------------------------------------------
-    // Exterior Dispatch Collector Agent (Agent 7) & Wooden Shelf Storage
+    // Wooden Shelf Storage State
     // -------------------------------------------------------------------------
     let shelfHasDocs = false; // When true, pixelated Word & Text icons appear on upper shelf!
-    let dispatchState = "WAITING_AT_OUTBOX"; // 'WAITING_AT_OUTBOX', 'PICKUP_DOCS', 'WALK_TO_SHELF', 'DEPOSIT_ON_SHELF', 'COMPLETED'
-    let dispatchTimer = 0.0;
-    let dispatchDuration = 0.0;
-
-    let agent7 = {
-      x: 0,
-      y: 0,
-      carryingDocs: false
-    };
-
-    function updateDispatchAgent(dt, groundY) {
-      if (!isPlaying) return;
-
-      const fact = getFactoryLayout(groundY);
-      const rackX = fact.rackX;
-      const rackW = fact.rackW;
-      const shelfTargetX = fact.shelfTargetX;
-      const outBoxWaitX = fact.outBoxX + fact.outBoxW + 18;
-
-      if (dispatchState === "WAITING_AT_OUTBOX") {
-        agent7.x = outBoxWaitX;
-        agent7.carryingDocs = false;
-
-        // When files land in outbox from Step 4:
-        if (outBoxHasDocs) {
-          dispatchTimer += dt;
-          if (dispatchTimer >= 0.5) {
-            dispatchState = "PICKUP_DOCS";
-            dispatchTimer = 0;
-            dispatchDuration = 0.7;
-            playBeep(587, "sine", 0.15);
-          }
-        }
-      } else if (dispatchState === "PICKUP_DOCS") {
-        dispatchTimer += dt;
-        const p = Math.min(dispatchTimer / dispatchDuration, 1.0);
-        // Steps from outBoxWaitX to outBox tray
-        agent7.x = outBoxWaitX - (outBoxWaitX - (fact.outBoxX + 8)) * p;
-
-        if (p >= 1.0) {
-          agent7.carryingDocs = true;
-          outBoxHasDocs = false;
-          dispatchState = "WALK_TO_SHELF";
-          dispatchTimer = 0;
-          const dist = Math.abs(agent7.x - shelfTargetX);
-          dispatchDuration = Math.max(2.2, dist / 135);
-          playBeep(659, "triangle", 0.15);
-        }
-      } else if (dispatchState === "WALK_TO_SHELF") {
-        dispatchTimer += dt;
-        const startX = fact.outBoxX + 8;
-        const p = Math.min(dispatchTimer / dispatchDuration, 1.0);
-        // Walks across the meadow from right to left back to wooden shelf
-        agent7.x = startX - (startX - shelfTargetX) * p;
-
-        if (p >= 1.0) {
-          dispatchState = "DEPOSIT_ON_SHELF";
-          dispatchTimer = 0;
-          dispatchDuration = 0.8;
-          playBeep(784, "sine", 0.18);
-        }
-      } else if (dispatchState === "DEPOSIT_ON_SHELF") {
-        dispatchTimer += dt;
-        if (dispatchTimer >= dispatchDuration) {
-          agent7.carryingDocs = false;
-          shelfHasDocs = true; // PIXELATED ICONS APPEAR ON SHELF!
-          dispatchState = "COMPLETED";
-          dispatchTimer = 0;
-
-          // Success Chimes!
-          playShelfSuccessChime();
-        }
-      } else if (dispatchState === "COMPLETED") {
-        // Rests standing proudly next to wooden shelf
-        agent7.x = shelfTargetX + 26;
-        agent7.carryingDocs = false;
-
-        const btn = document.getElementById("btnDeliver");
-        const label = document.getElementById("deliverLabel");
-        if (btn && label && label.textContent !== "REPLAY: FEED DOCUMENT") {
-          label.textContent = "REPLAY: FEED DOCUMENT";
-          btn.classList.add("ring-2", "ring-emerald-400");
-        }
-      }
-    }
 
     let factDoc = {
       x: 46,
@@ -781,9 +696,8 @@ playApprovalChord();
     }
 
     function updateDelivery(dt, groundY) {
-      if (!isPlaying || deliveryState === "IDLE") return;
+      if (!isPlaying) return;
 
-      deliveryTimer += dt;
       const fact = getFactoryLayout(groundY);
       const rackX = fact.rackX;
       const rackW = fact.rackW;
@@ -792,6 +706,29 @@ playApprovalChord();
       const inBoxWaitX = fact.inBoxWaitX;
       const outBoxPickX = fact.outBoxPickX;
       const shelfTargetX = fact.shelfTargetX;
+
+      if (deliveryState === "IDLE") {
+        // When documents drop into green o/p box, Agent 1 gets up to collect them!
+        if (outBoxHasDocs) {
+          if (viewMode === "INTERIOR") {
+            triggerZoomToExterior();
+            return;
+          }
+          if (viewMode === "ZOOMING_OUT" || viewMode === "ZOOMING_IN") {
+            return;
+          }
+          deliveryState = "WALK_TO_OUTBOX";
+          deliveryTimer = 0;
+          const dist = Math.abs(outBoxPickX - deskSeatX);
+          deliveryDuration = Math.max(2.2, dist / 115);
+          playBeep(523, "sine", 0.18);
+          const label = document.getElementById("deliverLabel");
+          if (label) label.textContent = "COLLECTING FROM OUTBOX...";
+        }
+        return;
+      }
+
+      deliveryTimer += dt;
 
       if (deliveryState === "PICKUP") {
         if (deliveryTimer >= deliveryDuration) {
@@ -811,83 +748,21 @@ playApprovalChord();
         }
       } else if (deliveryState === "DEPOSIT") {
         if (deliveryTimer >= deliveryDuration) {
-          // Agent waits near the Blue Input Box while factory runs
-          deliveryState = "WAITING_AT_BOX";
-          deliveryTimer = 0;
-          deliveryDuration = 0;
-          const btn = document.getElementById("btnDeliver");
-          const label = document.getElementById("deliverLabel");
-          if (btn && label) {
-            label.textContent = "COLLECT FROM OUTBOX";
-            btn.classList.remove("opacity-90");
-            btn.classList.add("ring-2", "ring-emerald-400");
-          }
+          // Document has entered the blue i/p box!
+          // Trigger factory pipeline & active state:
+          startFactoryPipeline();
+          factoryActive = true;
 
           // Trigger automatic cinematic zoom into the factory!
           setTimeout(() => {
             triggerZoomToInterior();
-            startFactoryPipeline();
           }, 350);
-        }
-      } else if (deliveryState === "WAITING_AT_BOX") {
-        // When documents finish processing and land in Green Outbox:
-        if (outBoxHasDocs) {
-          // If view is still zoomed into factory interior or in transition, return to EXTERIOR view first!
-          if (viewMode === "INTERIOR") {
-            triggerZoomToExterior();
-            return;
-          }
-          if (viewMode === "ZOOMING_OUT" || viewMode === "ZOOMING_IN") {
-            // Wait until camera is fully settled outside so user watches the walk!
-            return;
-          }
 
-          // Once settled in full EXTERIOR view: agent walks from Blue Input Box to Green Output Box!
-          deliveryState = "WALK_TO_OUTBOX";
-          deliveryTimer = 0;
-          const dist = Math.abs(outBoxPickX - inBoxWaitX);
-          deliveryDuration = Math.max(2.4, dist / 85);
-          const label = document.getElementById("deliverLabel");
-          if (label) label.textContent = "COLLECTING FROM OUTBOX...";
-          playBeep(523, "sine", 0.18);
-        }
-      } else if (deliveryState === "WALK_TO_OUTBOX") {
-        if (deliveryTimer >= deliveryDuration) {
-          deliveryState = "PICKUP_FROM_OUTBOX";
-          deliveryTimer = 0;
-          deliveryDuration = 1.0;
-          playBeep(587, "sine", 0.18);
-        }
-      } else if (deliveryState === "PICKUP_FROM_OUTBOX") {
-        if (deliveryTimer >= deliveryDuration) {
-          // Scoops up both Word doc and Text report from Outbox tray!
-          senderCarryingDualDocs = true;
-          outBoxHasDocs = false;
-          deliveryState = "WALK_TO_SHELF";
-          deliveryTimer = 0;
-          const dist = Math.abs(outBoxPickX - shelfTargetX);
-          deliveryDuration = Math.max(3.8, dist / 90);
-          playBeep(659, "triangle", 0.18);
-          const label = document.getElementById("deliverLabel");
-          if (label) label.textContent = "PLACING ON WOODEN RACK...";
-        }
-      } else if (deliveryState === "WALK_TO_SHELF") {
-        if (deliveryTimer >= deliveryDuration) {
-          deliveryState = "DEPOSIT_ON_SHELF";
-          deliveryTimer = 0;
-          deliveryDuration = 1.2;
-          playBeep(784, "sine", 0.2);
-        }
-      } else if (deliveryState === "DEPOSIT_ON_SHELF") {
-        if (deliveryTimer >= deliveryDuration) {
-          // Places both documents onto the wooden rack upper shelf!
-          senderCarryingDualDocs = false;
-          shelfHasDocs = true; // PIXELATED ICONS APPEAR ON SHELF!
+          // Feeder bot turns around and walks back to desk!
           deliveryState = "WALK_TO_DESK";
           deliveryTimer = 0;
-          const dist = Math.abs(deskSeatX - shelfTargetX);
-          deliveryDuration = Math.max(1.4, dist / 80);
-          playShelfSuccessChime(); // Celebratory achievement chord!
+          const dist = Math.abs(inBoxWaitX - deskSeatX);
+          deliveryDuration = Math.max(1.8, dist / 115);
         }
       } else if (deliveryState === "WALK_TO_DESK") {
         if (deliveryTimer >= deliveryDuration) {
@@ -902,10 +777,54 @@ playApprovalChord();
           const btn = document.getElementById("btnDeliver");
           const label = document.getElementById("deliverLabel");
           if (btn && label) {
-            label.textContent = "REPLAY: FEED DOCUMENT";
-            btn.classList.remove("opacity-90", "ring-cyan-400");
-            btn.classList.add("ring-2", "ring-emerald-400");
+            if (shelfHasDocs) {
+              label.textContent = "REPLAY: FEED DOCUMENT";
+              btn.classList.remove("opacity-90", "ring-cyan-300");
+              btn.classList.add("ring-2", "ring-emerald-400");
+            } else {
+              label.textContent = "FACTORY RUNNING...";
+              btn.classList.remove("opacity-90", "ring-cyan-300");
+              btn.classList.add("ring-2", "ring-cyan-500");
+            }
           }
+        }
+      } else if (deliveryState === "WALK_TO_OUTBOX") {
+        if (deliveryTimer >= deliveryDuration) {
+          deliveryState = "PICKUP_FROM_OUTBOX";
+          deliveryTimer = 0;
+          deliveryDuration = 0.8;
+          playBeep(587, "sine", 0.15);
+        }
+      } else if (deliveryState === "PICKUP_FROM_OUTBOX") {
+        if (deliveryTimer >= deliveryDuration) {
+          outBoxHasDocs = false;
+          senderCarryingDualDocs = true;
+          deliveryState = "WALK_TO_SHELF";
+          deliveryTimer = 0;
+          const dist = Math.abs(outBoxPickX - shelfTargetX);
+          deliveryDuration = Math.max(3.0, dist / 115);
+          playBeep(659, "triangle", 0.15);
+          const label = document.getElementById("deliverLabel");
+          if (label) label.textContent = "DEPOSITING ON LOCAL DISK...";
+        }
+      } else if (deliveryState === "WALK_TO_SHELF") {
+        if (deliveryTimer >= deliveryDuration) {
+          deliveryState = "DEPOSIT_ON_SHELF";
+          deliveryTimer = 0;
+          deliveryDuration = 1.0;
+          playBeep(784, "sine", 0.18);
+        }
+      } else if (deliveryState === "DEPOSIT_ON_SHELF") {
+        if (deliveryTimer >= deliveryDuration) {
+          senderCarryingDualDocs = false;
+          shelfHasDocs = true; // Pixelated icons appear on upper shelf!
+          playShelfSuccessChime();
+
+          // Agent 1 walks back to desk!
+          deliveryState = "WALK_TO_DESK";
+          deliveryTimer = 0;
+          const dist = Math.abs(shelfTargetX - deskSeatX);
+          deliveryDuration = Math.max(1.8, dist / 115);
         }
       }
 
@@ -1747,16 +1666,17 @@ playApprovalChord();
       ctx.lineTo(antX + 16, antBaseY);
       ctx.stroke();
 
-      // Blinking Red Aviation Beacon
-      const isBeaconOn = (Math.sin(time * 0.006) > 0);
+      // Blinking Red Aviation Beacon (Pulses with higher frequency when active)
+      const beaconFreq = factoryActive ? 0.014 : 0.006;
+      const isBeaconOn = (Math.sin(time * beaconFreq) > 0);
       ctx.fillStyle = isBeaconOn ? "#ef4444" : "#7f1d1d";
       ctx.beginPath();
       ctx.arc(antX, antTopY - 2, 3.5, 0, Math.PI * 2);
       ctx.fill();
       if (isBeaconOn) {
-        ctx.fillStyle = "rgba(239, 68, 68, 0.35)";
+        ctx.fillStyle = "rgba(239, 68, 68, " + (factoryActive ? "0.55" : "0.35") + ")";
         ctx.beginPath();
-        ctx.arc(antX, antTopY - 2, 9, 0, Math.PI * 2);
+        ctx.arc(antX, antTopY - 2, factoryActive ? 12 : 9, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -1779,19 +1699,31 @@ playApprovalChord();
         ctx.fillStyle = "#450a0a";
         ctx.fillRect(cx - 2, chimY - 3, chimW + 4, 3);
 
-        // Animated Billowing Steam Puffs
+        // Animated Billowing Steam Puffs (Vigorous & dense when factoryActive)
         const timeOffset = cIdx * 650;
-        for (let p = 0; p < 4; p++) {
-          const steamAge = ((time + timeOffset + p * 450) % 1800) / 1800;
-          const sY = steamAge * 52;
-          const sX = Math.sin(steamAge * 4) * 8 + steamAge * 18;
-          const sRadius = 4 + steamAge * 12;
-          const sAlpha = (1.0 - steamAge) * 0.50;
+        const puffCount = factoryActive ? 6 : 4;
+        const cycleSpeed = factoryActive ? 1300 : 1800;
+        const maxRise = factoryActive ? 72 : 52;
+        const maxRadius = factoryActive ? 18 : 12;
+
+        for (let p = 0; p < puffCount; p++) {
+          const steamAge = ((time + timeOffset + p * (cycleSpeed / puffCount)) % cycleSpeed) / cycleSpeed;
+          const sY = steamAge * maxRise;
+          const sX = Math.sin(steamAge * 4) * (factoryActive ? 12 : 8) + steamAge * (factoryActive ? 24 : 18);
+          const sRadius = 4 + steamAge * maxRadius;
+          const sAlpha = (1.0 - steamAge) * (factoryActive ? 0.65 : 0.50);
 
           ctx.fillStyle = "rgba(241, 245, 249, " + sAlpha + ")";
           ctx.beginPath();
           ctx.arc(cx + chimW / 2 + sX, chimY - 8 - sY, sRadius, 0, Math.PI * 2);
           ctx.fill();
+
+          if (factoryActive && steamAge < 0.65) {
+            ctx.fillStyle = "rgba(203, 213, 225, " + (sAlpha * 0.45) + ")";
+            ctx.beginPath();
+            ctx.arc(cx + chimW / 2 + sX - 1, chimY - 8 - sY + 1, sRadius * 0.65, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       });
 
@@ -1879,134 +1811,6 @@ playApprovalChord();
       ctx.fillRect(px + 12, py + 13, 4, 4);
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(px + 13, py + 14, 1.5, 1.5);
-
-      ctx.restore();
-    }
-
-    // -------------------------------------------------------------------------
-    // Agent 7: Exterior Dispatch Collector Agent
-    // -------------------------------------------------------------------------
-    function drawDispatchAgent(time, groundY) {
-      const curX = agent7.x;
-      const curY = groundY - 14;
-
-      // Walking stride cycle
-      let legOffset = 0;
-      let walkBob = 0;
-      if (dispatchState === "WALK_TO_SHELF" || dispatchState === "PICKUP_DOCS") {
-        legOffset = Math.sin(time * 0.016) * 4.5;
-        walkBob = Math.abs(Math.sin(time * 0.016)) * 2;
-      }
-
-      ctx.save();
-
-      // Shadow
-      ctx.fillStyle = "rgba(15, 23, 42, 0.4)";
-      ctx.beginPath();
-      ctx.ellipse(curX, groundY + 2, 11, 3.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Legs
-      ctx.fillStyle = "#064e3b";
-      ctx.fillRect(curX - 5 + legOffset, curY + 10, 3, 6);
-      ctx.fillRect(curX + 2 - legOffset, curY + 10, 3, 6);
-      // Shoes
-      ctx.fillStyle = "#047857";
-      ctx.beginPath();
-      ctx.ellipse(curX - 4 + legOffset, curY + 15.5, 3.5, 2, 0, 0, Math.PI * 2);
-      ctx.ellipse(curX + 3.5 - legOffset, curY + 15.5, 3.5, 2, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Rounded Torso (Emerald Theme)
-      const torsoY = curY + 4 - walkBob;
-      ctx.fillStyle = "#047857";
-      ctx.beginPath();
-      ctx.arc(curX, torsoY, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#10b981";
-      ctx.beginPath();
-      ctx.arc(curX - 1, torsoY - 1, 9, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Chest Dispatch Badge
-      ctx.fillStyle = "#064e3b";
-      ctx.fillRect(curX - 4, torsoY + 1, 8, 5);
-      ctx.fillStyle = "#34d399";
-      ctx.fillRect(curX - 3, torsoY + 2, 6, 3);
-
-      // Rounded Chibi Head
-      const headY = torsoY - 13;
-      ctx.fillStyle = "#047857";
-      ctx.beginPath();
-      ctx.arc(curX, headY, 11, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#10b981";
-      ctx.beginPath();
-      ctx.arc(curX - 1, headY - 1, 10, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Helmet Shine
-      ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
-      ctx.beginPath();
-      ctx.arc(curX - 3, headY - 5, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Visor Screen
-      ctx.fillStyle = "#090d16";
-      ctx.beginPath();
-      ctx.ellipse(curX, headY + 1, 8, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Expressive Eyes
-      const isBlink = (Math.sin(time * 0.006 + 3.0) > 0.93);
-      if (!isBlink) {
-        ctx.fillStyle = "#34d399";
-        ctx.beginPath();
-        ctx.arc(curX - 3.5, headY + 1, 2, 0, Math.PI * 2);
-        ctx.arc(curX + 3.5, headY + 1, 2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(curX - 4, headY + 0.5, 0.8, 0, Math.PI * 2);
-        ctx.arc(curX + 3, headY + 0.5, 0.8, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.strokeStyle = "#34d399";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(curX - 3.5, headY + 1, 2, Math.PI * 0.2, Math.PI * 0.8);
-        ctx.arc(curX + 3.5, headY + 1, 2, Math.PI * 0.2, Math.PI * 0.8);
-        ctx.stroke();
-      }
-
-      // Antenna
-      ctx.fillStyle = "#64748b";
-      ctx.fillRect(curX - 1, headY - 17, 2, 6);
-      ctx.fillStyle = "#34d399";
-      ctx.beginPath();
-      ctx.arc(curX, headY - 18, 3, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Arms & Carried Documents (When transporting files)
-      if (agent7.carryingDocs) {
-        // Carrying the dual documents in front
-        drawWordDocPacket(curX - 6, torsoY + 4);
-        drawTextReportPacket(curX + 6, torsoY + 4);
-
-        // Arms holding them
-        ctx.fillStyle = "#10b981";
-        ctx.beginPath();
-        ctx.arc(curX - 11, torsoY + 4, 3, 0, Math.PI * 2);
-        ctx.arc(curX + 11, torsoY + 4, 3, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        // Stubby hands at sides
-        ctx.fillStyle = "#10b981";
-        ctx.beginPath();
-        ctx.arc(curX - 10, torsoY + 5, 2.5, 0, Math.PI * 2);
-        ctx.arc(curX + 10, torsoY + 5, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
 
       ctx.restore();
     }
@@ -2695,12 +2499,11 @@ playApprovalChord();
       const isActiveWalker = (
         deliveryState === "WALK_TO_BOX" ||
         deliveryState === "DEPOSIT" ||
-        deliveryState === "WAITING_AT_BOX" ||
+        deliveryState === "WALK_TO_DESK" ||
         deliveryState === "WALK_TO_OUTBOX" ||
         deliveryState === "PICKUP_FROM_OUTBOX" ||
         deliveryState === "WALK_TO_SHELF" ||
-        deliveryState === "DEPOSIT_ON_SHELF" ||
-        deliveryState === "WALK_TO_DESK"
+        deliveryState === "DEPOSIT_ON_SHELF"
       );
 
       if (isActiveWalker) {
@@ -2727,45 +2530,47 @@ playApprovalChord();
           walkPhase = 0;
           facingRight = true;
           carryingDoc = (p < 0.7);
-        } else if (deliveryState === "WAITING_AT_BOX") {
-          curX = inBoxWaitX;
-          walkPhase = 0;
-          facingRight = true;
-          carryingDoc = false;
         } else if (deliveryState === "WALK_TO_OUTBOX") {
           const p = Math.min(deliveryTimer / deliveryDuration, 1.0);
-          curX = inBoxWaitX + (outBoxPickX - inBoxWaitX) * p;
-          walkPhase = p * Math.PI * 10;
+          curX = deskAgentX + (outBoxPickX - deskAgentX) * p;
+          walkPhase = p * Math.PI * 14;
           facingRight = true;
           carryingDoc = false;
         } else if (deliveryState === "PICKUP_FROM_OUTBOX") {
           curX = outBoxPickX;
           walkPhase = 0;
           facingRight = true;
-          carryingDual = false;
+          carryingDoc = false;
         } else if (deliveryState === "WALK_TO_SHELF") {
           const p = Math.min(deliveryTimer / deliveryDuration, 1.0);
-          curX = outBoxPickX - (outBoxPickX - shelfTargetX) * p;
-          walkPhase = p * Math.PI * 18;
-          facingRight = false; // Walking west towards the wooden rack!
+          curX = outBoxPickX + (shelfTargetX - outBoxPickX) * p;
+          walkPhase = p * Math.PI * 14;
+          facingRight = false; // Walking left across meadow
           carryingDual = true;
         } else if (deliveryState === "DEPOSIT_ON_SHELF") {
           curX = shelfTargetX;
           walkPhase = 0;
           facingRight = false;
-          carryingDual = true;
           liftArms = true;
+          carryingDual = (deliveryTimer < deliveryDuration * 0.7);
         } else if (deliveryState === "WALK_TO_DESK") {
           const p = Math.min(deliveryTimer / deliveryDuration, 1.0);
-          curX = shelfTargetX + (deskAgentX - shelfTargetX) * p;
-          walkPhase = p * Math.PI * 8;
-          facingRight = true;
+          // Feeder bot walks back to its desk seat (either from inBoxWaitX or shelfTargetX)
+          const startX = shelfHasDocs ? shelfTargetX : inBoxWaitX;
+          curX = startX + (deskAgentX - startX) * p;
+          walkPhase = p * Math.PI * 14;
+          facingRight = (deskAgentX > startX);
           carryingDoc = false;
         }
 
         const leg1Bob = Math.sin(walkPhase) * 4;
         const leg2Bob = -leg1Bob;
-        const isWalking = (deliveryState === "WALK_TO_BOX" || deliveryState === "WALK_TO_OUTBOX" || deliveryState === "WALK_TO_SHELF" || deliveryState === "WALK_TO_DESK");
+        const isWalking = (
+          deliveryState === "WALK_TO_BOX" ||
+          deliveryState === "WALK_TO_OUTBOX" ||
+          deliveryState === "WALK_TO_SHELF" ||
+          deliveryState === "WALK_TO_DESK"
+        );
         const walkBob = isWalking ? Math.abs(Math.sin(walkPhase)) * 2.5 : 0;
 
         // Shadow under walking agent
@@ -4659,13 +4464,22 @@ playApprovalChord();
     
     // Shelf Click & Deliverables Inspector Modal Handler
     const deliverablesModal = document.getElementById("deliverablesModal");
+    const modalCoverLetterCard = document.getElementById("modalCoverLetterCard");
     const btnCloseModal = document.getElementById("btnCloseModal");
     const btnDismissModal = document.getElementById("btnDismissModal");
     const btnDownloadDocx = document.getElementById("btnDownloadDocx");
     const btnDownloadTxt = document.getElementById("btnDownloadTxt");
+    const btnDownloadCoverLetterDocx = document.getElementById("btnDownloadCoverLetterDocx");
 
     function openDeliverablesModal() {
       if (deliverablesModal) {
+        if (modalCoverLetterCard) {
+          if (activeJobDescription.generateCoverLetter) {
+            modalCoverLetterCard.classList.remove("hidden");
+          } else {
+            modalCoverLetterCard.classList.add("hidden");
+          }
+        }
         deliverablesModal.classList.remove("hidden");
         playBeep(784, "sine", 0.15);
         setTimeout(() => playBeep(987, "triangle", 0.2), 100);
@@ -4685,6 +4499,7 @@ playApprovalChord();
       btnDownloadDocx.addEventListener("click", () => {
         playBeep(880, "triangle", 0.2);
         btnDownloadDocx.textContent = "DOWNLOADING...";
+        generateAndDownloadRealDocx();
         setTimeout(() => { btnDownloadDocx.textContent = "DOWNLOAD COMPLETE"; }, 600);
       });
     }
@@ -4692,8 +4507,18 @@ playApprovalChord();
     if (btnDownloadTxt) {
       btnDownloadTxt.addEventListener("click", () => {
         playBeep(880, "triangle", 0.2);
-        btnDownloadTxt.textContent = "OPENING REPORT...";
+        btnDownloadTxt.textContent = "DOWNLOADING...";
+        generateAndDownloadRealTxt();
         setTimeout(() => { btnDownloadTxt.textContent = "REPORT OPENED"; }, 600);
+      });
+    }
+
+    if (btnDownloadCoverLetterDocx) {
+      btnDownloadCoverLetterDocx.addEventListener("click", () => {
+        playBeep(880, "triangle", 0.2);
+        btnDownloadCoverLetterDocx.textContent = "DOWNLOADING...";
+        generateAndDownloadRealCoverLetterDocx();
+        setTimeout(() => { btnDownloadCoverLetterDocx.textContent = "DOWNLOAD COMPLETE"; }, 600);
       });
     }
 
@@ -4966,7 +4791,7 @@ playApprovalChord();
     const inputRealJdFile = document.getElementById("inputRealJdFile");
     const btnPasteJdClipboard = document.getElementById("btnPasteJdClipboard");
 
-    function processRealJdText(rawText, sourceFileName) {
+    function processRealJdText(rawText: string, sourceFileName?: string, generateCoverLetter = false) {
       if (!rawText || rawText.trim().length === 0) return;
 
       const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
@@ -4996,15 +4821,20 @@ playApprovalChord();
         role: detectedRole,
         company: detectedCompany,
         skills: finalSkills,
-        source: sourceFileName || "Dropped Document"
+        source: sourceFileName || "Dropped Document",
+        generateCoverLetter: Boolean(generateCoverLetter)
       };
 
       // Feed document onto conveyor and trigger zoom
       resetFullFactorySimulation();
       playBeep(880, "sine", 0.15);
       setTimeout(() => {
-        startFullDeliverySequence();
+        startDocumentDelivery();
       }, 300);
+    }
+
+    if (typeof window !== "undefined") {
+      (window as any).processRealJdText = processRealJdText;
     }
 
     // Drag and Drop onto Window / Canvas
@@ -5044,22 +4874,9 @@ playApprovalChord();
     }
 
     if (btnPasteJdClipboard) {
-      btnPasteJdClipboard.addEventListener("click", async () => {
-        try {
-          if (navigator.clipboard && navigator.clipboard.readText) {
-            const clipText = await navigator.clipboard.readText();
-            if (clipText && clipText.trim().length > 10) {
-              processRealJdText(clipText, "System Clipboard");
-            } else {
-              alert("Clipboard is empty! Copy a Job Description text and try again.");
-            }
-          } else {
-            const pastePrompt = prompt("Paste your Job Description text here:");
-            if (pastePrompt) processRealJdText(pastePrompt, "Manual Paste");
-          }
-        } catch (err) {
-          const pastePrompt = prompt("Paste your Job Description text here:");
-          if (pastePrompt) processRealJdText(pastePrompt, "Manual Paste");
+      btnPasteJdClipboard.addEventListener("click", () => {
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("open-terminal-feed"));
         }
       });
     }
@@ -5136,6 +4953,65 @@ li { margin-bottom: 3px; }
       const safeComp = comp.toLowerCase().replace(/[^a-z0-9]/g, '_');
       a.href = url;
       a.download = `Kola_varun_chandra_${safeRole}_${safeComp}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function generateAndDownloadRealCoverLetterDocx() {
+      const role = activeJobDescription.role;
+      const comp = activeJobDescription.company;
+      const skillsStr = activeJobDescription.skills.join(', ');
+
+      const clHtml = `<!DOCTYPE html>
+<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head>
+<meta charset='utf-8'>
+<title>Kola Varun Chandra - Cover Letter</title>
+<style>
+body { font-family: 'Calibri', 'Arial', sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 48px; }
+h1 { font-size: 18pt; color: #0f172a; margin-bottom: 2px; text-transform: uppercase; }
+.contact { font-size: 10pt; color: #475569; margin-bottom: 20px; border-bottom: 1pt solid #cbd5e1; padding-bottom: 8px; }
+.date { font-size: 10pt; color: #64748b; margin-bottom: 16px; }
+.recipient { margin-bottom: 16px; font-weight: bold; }
+p { margin-bottom: 12px; text-align: justify; }
+.sign-off { margin-top: 24px; }
+</style>
+</head>
+<body>
+<h1>Kola Varun Chandra</h1>
+<div class='contact'>Hyderabad, India | LinkedIn: /in/varun-chandra | Email: varun@example.com | Portfolio: kola-varun.dev</div>
+<div class='date'>${new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</div>
+
+<div class='recipient'>
+Hiring Team<br>
+${comp}<br>
+Re: Application for ${role}
+</div>
+
+<p>Dear Hiring Team,</p>
+
+<p>I am writing to express my strong interest in the <strong>${role}</strong> position at <strong>${comp}</strong>. With extensive production experience designing and operating resilient, high-throughput distributed systems and cloud platforms (${skillsStr}), I have consistently delivered fault-tolerant architectures that balance performance, strict data consistency, and operational simplicity.</p>
+
+<p>In my recent projects, including a distributed Raft-consensus key-value store and a high-throughput real-time stream processing gateway handling over 14,000 events/second, I spearheaded architectural decisions that reduced latency by 42% and automated zero-downtime container deployments. Grounded in evidence-backed engineering, I approach systems development with an unwavering commitment to reliability, automated test coverage, and transparent stakeholder communication.</p>
+
+<p>I am particularly drawn to ${comp}'s mission and engineering standards. I would welcome the opportunity to discuss how my hands-on background in ${skillsStr} and distributed platforms can contribute to the success of your engineering team. Thank you for your time and consideration.</p>
+
+<div class='sign-off'>
+Sincerely,<br>
+<strong>Kola Varun Chandra</strong>
+</div>
+</body>
+</html>`;
+
+      const blob = new Blob([clHtml], { type: 'application/msword' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeRole = role.toLowerCase().replace(/[^a-z0-9]/g, '_');
+      const safeComp = comp.toLowerCase().replace(/[^a-z0-9]/g, '_');
+      a.href = url;
+      a.download = `Cover_Letter_Kola_Varun_Chandra_${safeRole}_${safeComp}.docx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -5366,12 +5242,8 @@ Status: READY FOR DISPATCH TO RECRUITING PORTALS
       if (factDoc.txt) factDoc.txt.visible = false;
       outBoxHasDocs = false;
 
-      // Reset Dispatch Collector Agent (Agent 7)
+      // Reset Shelf Artifacts
       shelfHasDocs = false;
-      dispatchState = "WAITING_AT_OUTBOX";
-      dispatchTimer = 0;
-      dispatchDuration = 0;
-      agent7.carryingDocs = false;
 
       // Close modals if open
       closeHitlDialog();

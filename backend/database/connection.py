@@ -33,7 +33,7 @@ def apply_pragmas(dbapi_connection: Any, connection_record: Any = None) -> None:
     cursor.close()
 
 
-def get_engine(db_path: Path | None = None) -> Engine:
+def get_engine(db_path: Path | str | None = None) -> Engine:
     """
     Creates and configures an SQLAlchemy Engine bound to the SQLite database.
     """
@@ -41,9 +41,10 @@ def get_engine(db_path: Path | None = None) -> Engine:
         settings = get_settings()
         db_path = settings.db_path
 
+    path_obj = Path(db_path).resolve()
     # Ensure parent directory exists
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    db_url = f"sqlite:///{db_path.resolve()}"
+    path_obj.parent.mkdir(parents=True, exist_ok=True)
+    db_url = f"sqlite:///{path_obj}"
 
     engine = create_engine(
         db_url,

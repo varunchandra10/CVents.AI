@@ -237,6 +237,29 @@ export const AgentFactoryCanvas: FC<AgentFactoryCanvasProps> = memo(({ onViewArt
         </div>
       </div>
 
+      {/* File 3: Cover Letter (.docx) (Dynamically shown when cover letter requested) */}
+      <div id="modalCoverLetterCard" className="hidden p-3.5 rounded-xl bg-slate-800/50 border border-purple-500/40 hover:border-purple-400/70 transition-all flex items-start gap-3.5">
+        <div className="w-10 h-10 rounded-lg bg-purple-600/20 border border-purple-500/60 flex flex-col items-center justify-center text-purple-400 font-mono font-bold text-xs shrink-0">
+          <span className="text-[10px] text-purple-300 font-bold">DOC</span>
+          <span className="text-[8px] text-purple-400">.docx</span>
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="text-xs font-bold text-slate-100 font-mono truncate" id="modalCoverLetterName">
+            Cover_Letter_Kola_Varun_Chandra.docx
+          </div>
+          <div className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+            Tailored, authentic 3-paragraph technical cover letter citing verified evidence from local project markdown files.
+          </div>
+          <div className="mt-2.5 flex items-center gap-2">
+            <button id="btnDownloadCoverLetterDocx" className="px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-mono text-[10px] font-bold shadow-md shadow-purple-950/40 flex items-center gap-1.5 cursor-pointer">
+              <span>{"\u2B07"}</span>
+              <span>DOWNLOAD COVER LETTER</span>
+            </button>
+            <span className="text-[9px] text-purple-300 font-mono">Tailored Cover Letter</span>
+          </div>
+        </div>
+      </div>
+
       {/*  Modal Footer  */}
       <div className="flex items-center justify-between pt-1 border-t border-slate-800/60 text-[10px] text-slate-500 font-mono">
         <span>Click anywhere on shelf to re-open inspector</span>

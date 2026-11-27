@@ -66,10 +66,44 @@ async def workflow_websocket_endpoint(websocket: WebSocket, run_id: str) -> None
 
     async def listen_client() -> None:
         """Listens for client messages (e.g., heartbeat pong or client requests)."""
+        import json
         try:
             while True:
                 data = await websocket.receive_text()
                 logger.debug("websocket_client_message", run_id=run_id, message=data)
+                try:
+                    payload = json.loads(data)
+                    event_type = payload.get("event")
+                    if event_type == "cover_letter_decision":
+                        gen_cl = bool(payload.get("generate_cover_letter", False))
+                        role_name = payload.get("role", "Target Role")
+                        logger.info(
+                            "cover_letter_decision_received",
+                            run_id=run_id,
+                            role=role_name,
+                            generate_cover_letter=gen_cl,
+                        )
+                        # Publish event to event bus for workflow agents
+                        await event_bus.publish(
+                            run_id,
+                            {
+                                "event": "cover_letter_configured",
+                                "run_id": run_id,
+                                "generate_cover_letter": gen_cl,
+                                "role": role_name,
+                                "timestamp": datetime.now(timezone.utc).isoformat(),
+                            },
+                        )
+                        # Acknowledge to client
+                        await websocket.send_json({
+                            "event": "cover_letter_decision_ack",
+                            "run_id": run_id,
+                            "generate_cover_letter": gen_cl,
+                            "status": "configured",
+                            "timestamp": datetime.now(timezone.utc).isoformat(),
+                        })
+                except json.JSONDecodeError:
+                    pass
         except (WebSocketDisconnect, asyncio.CancelledError):
             pass
 

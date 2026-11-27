@@ -13,7 +13,7 @@ from enum import Enum
 import hashlib
 from pathlib import Path
 import re
-from typing import Any, Dict, Sequence, Set
+from typing import Any, Dict, Sequence, Set, Tuple
 import pymupdf
 from pydantic import BaseModel, Field
 

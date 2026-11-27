@@ -190,9 +190,60 @@ export interface ATSLintResponse {
   diagnostics: string[];
 }
 
-export async function syncVault(): Promise<VaultSyncResult> {
+export interface ParsedProjectItem {
+  id: string;
+  title: string;
+  role?: string | null;
+  date_range?: string | null;
+  category: string;
+  technologies: string[];
+  overview?: string | null;
+  architecture?: string | null;
+  source_file: string;
+  source_doc_id: string;
+  evidence_ids: string[];
+  bullets?: Array<{ text: string }>;
+}
+
+export async function syncVault(
+  projectsDir?: string,
+  aboutMePath?: string
+): Promise<VaultSyncResult> {
   const client = await createApiClient();
-  const response = await client.post<VaultSyncResult>("/vault/sync");
+  const payload: Record<string, string> = {};
+  if (projectsDir) payload.projects_dir = projectsDir;
+  if (aboutMePath) payload.about_me_path = aboutMePath;
+  const response = await client.post<VaultSyncResult>("/vault/sync", payload);
+  return response.data;
+}
+
+export async function reloadVault(
+  projectsDir?: string,
+  aboutMePath?: string
+): Promise<VaultSyncResult> {
+  const client = await createApiClient();
+  const payload: Record<string, string> = {};
+  if (projectsDir) payload.projects_dir = projectsDir;
+  if (aboutMePath) payload.about_me_path = aboutMePath;
+  const response = await client.post<VaultSyncResult>("/vault/reload", payload);
+  return response.data;
+}
+
+export async function fetchVaultProjects(): Promise<ParsedProjectItem[]> {
+  const client = await createApiClient();
+  const response = await client.get<ParsedProjectItem[]>("/vault/projects");
+  return response.data;
+}
+
+export async function fetchVaultStatus(): Promise<{
+  projects_dir?: string;
+  about_me_path?: string;
+  total_projects: number;
+  total_evidence_nodes: number;
+  last_synced_at?: string;
+}> {
+  const client = await createApiClient();
+  const response = await client.get("/vault/status");
   return response.data;
 }
 

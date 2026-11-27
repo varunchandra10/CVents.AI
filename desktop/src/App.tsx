@@ -5,24 +5,71 @@ import {
   StackHealthResponse,
   WS_BASE_URL,
   API_HOST,
+  syncVault,
+  fetchVaultProjects,
 } from "./api/client";
 import { AgentFactoryCanvas } from "./features/factory/AgentFactoryCanvas";
 import { GenerationShowcase } from "./features/preview/GenerationShowcase";
-import { TerminalDrawer } from "./features/terminal/TerminalDrawer";
+import { TerminalDrawer, PendingTerminalJob } from "./features/terminal/TerminalDrawer";
 import { TerminalIcon } from "./features/terminal/TerminalIcon";
+import { ProjectFolderIcon } from "./features/factory/components/ProjectFolderIcon";
+import { ProjectFolderModal, ProjectFileItem } from "./features/factory/modals/ProjectFolderModal";
 import { FirstLaunchWizard } from "./features/wizard/FirstLaunchWizard";
 import { RefreshCw, Server } from "lucide-react";
+
+interface PendingJobState extends PendingTerminalJob {
+  rawText: string;
+  title: string;
+}
 
 export default function App(): JSX.Element {
   const [activeTab, setActiveTab] = useState<"factory" | "review" | "health">("factory");
   const [isTerminalOpen, setIsTerminalOpen] = useState<boolean>(false);
+  const [isProjectFolderOpen, setIsProjectFolderOpen] = useState<boolean>(false);
+  const [pendingJob, setPendingJob] = useState<PendingJobState | null>(null);
   const [showWizard, setShowWizard] = useState<boolean>(false);
+  const [projectFolderPath, setProjectFolderPath] = useState<string>(() => {
+    return localStorage.getItem("cvents_projects_dir") || "./projects/";
+  });
+  const [outputFolderPath, setOutputFolderPath] = useState<string>(() => {
+    return localStorage.getItem("cvents_output_dir") || "./output/";
+  });
+  const [vaultProjects, setVaultProjects] = useState<ProjectFileItem[]>([]);
   const [health, setHealth] = useState<StackHealthResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [sessionToken, setToken] = useState<string>("");
   const [wsStatus, setWsStatus] = useState<string>("disconnected");
   const [lastPing, setLastPing] = useState<string>("");
+
+  const handleSyncFolder = useCallback(
+    async (path: string): Promise<{ projectCount: number; evidenceCount: number }> => {
+      const syncResult = await syncVault(path);
+      const rawProjects = await fetchVaultProjects();
+      const mapped: ProjectFileItem[] = rawProjects.map((p) => {
+        const normalized = p.source_file.replace(/\\/g, "/");
+        const parts = normalized.split("/");
+        const fileName = parts.length > 1 ? parts.slice(-2).join("/") : p.source_file;
+        return {
+          fileName,
+          title: p.title,
+          category: typeof p.category === "string" ? p.category : "systems",
+          tech: p.technologies || [],
+          evidenceCount: p.evidence_ids ? p.evidence_ids.length : (p.bullets?.length || 0),
+        };
+      });
+
+      setVaultProjects(mapped);
+      setProjectFolderPath(path);
+      localStorage.setItem("cvents_projects_dir", path);
+
+      return {
+        projectCount: syncResult.total_projects,
+        evidenceCount: syncResult.total_evidence_nodes,
+      };
+    },
+    []
+  );
 
   const refreshHealth = async () => {
     setLoading(true);
@@ -40,6 +87,13 @@ export default function App(): JSX.Element {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const initialPath = localStorage.getItem("cvents_projects_dir") || "./projects/";
+    handleSyncFolder(initialPath).catch(() => {
+      // Backend may be starting up
+    });
+  }, [handleSyncFolder]);
 
   useEffect(() => {
     getSessionToken().then((t) => {
@@ -78,7 +132,20 @@ export default function App(): JSX.Element {
     };
 
     connectWs();
+
+    // Listen for custom trigger to open terminal directly in JD intake mode
+    const handleTriggerTerminalFeed = () => {
+      setIsTerminalOpen(true);
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent("trigger-terminal-feed"));
+      }, 100);
+    };
+    window.addEventListener("open-jd-modal", handleTriggerTerminalFeed);
+    window.addEventListener("open-terminal-feed", handleTriggerTerminalFeed);
+
     return () => {
+      window.removeEventListener("open-jd-modal", handleTriggerTerminalFeed);
+      window.removeEventListener("open-terminal-feed", handleTriggerTerminalFeed);
       if (ws) {
         ws.close();
       }
@@ -203,18 +270,57 @@ export default function App(): JSX.Element {
         )}
       </main>
 
-      {/* Floating Pixelated Terminal Drawer Toggle on Left (Aligned with Terminal Window Top) */}
-      <div className="fixed left-4 top-[22%] z-40">
+      {/* Sleek Vertical Floating Action Sidebar on Left (Aligned at 22%) */}
+      <aside className="fixed left-3 top-[22%] z-40 flex flex-col items-center gap-2 p-1.5 bg-slate-950/95 border-2 border-slate-700/80 shadow-[3px_3px_0px_0px_rgba(2,6,23,0.95)] backdrop-blur-md">
         <TerminalIcon
           isOpen={isTerminalOpen}
-          onClick={() => setIsTerminalOpen(!isTerminalOpen)}
+          onClick={() => {
+            setIsTerminalOpen(!isTerminalOpen);
+            if (!isTerminalOpen) setIsProjectFolderOpen(false);
+          }}
         />
-      </div>
+        <ProjectFolderIcon
+          isOpen={isProjectFolderOpen}
+          onClick={() => {
+            setIsProjectFolderOpen(!isProjectFolderOpen);
+            if (!isProjectFolderOpen) setIsTerminalOpen(false);
+          }}
+          projectCount={vaultProjects.length > 0 ? vaultProjects.length : 4}
+        />
+      </aside>
 
-      {/* Embedded In-App Terminal Drawer */}
+      {/* Embedded In-App Terminal Drawer (Primary JD Intake & Execution Console) */}
       <TerminalDrawer
         isOpen={isTerminalOpen}
         onClose={() => setIsTerminalOpen(false)}
+        folderPath={projectFolderPath}
+        projectCount={vaultProjects.length > 0 ? vaultProjects.length : 4}
+        pendingJob={pendingJob}
+        onDecision={(generateCoverLetter) => {
+          if (pendingJob && typeof window !== "undefined" && (window as any).processRealJdText) {
+            (window as any).processRealJdText(
+              pendingJob.rawText,
+              pendingJob.title,
+              generateCoverLetter
+            );
+          }
+          setPendingJob(null);
+        }}
+      />
+
+      {/* Embedded Floating Project Folder Modal */}
+      <ProjectFolderModal
+        isOpen={isProjectFolderOpen}
+        onClose={() => setIsProjectFolderOpen(false)}
+        folderPath={projectFolderPath}
+        outputPath={outputFolderPath}
+        onOutputPathChange={(path) => {
+          setOutputFolderPath(path);
+          localStorage.setItem("cvents_output_dir", path);
+        }}
+        projectCount={vaultProjects.length > 0 ? vaultProjects.length : 4}
+        projects={vaultProjects}
+        onSyncFolder={handleSyncFolder}
       />
 
       {/* First-Launch System Setup Wizard */}

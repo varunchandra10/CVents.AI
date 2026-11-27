@@ -4,21 +4,147 @@ import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { getSessionToken, WS_BASE_URL } from "../../api/client";
 
+export interface PendingTerminalJob {
+  id: string;
+  roleName: string;
+  folderPath: string;
+  projectCount: number;
+  rawText?: string;
+}
+
 interface TerminalDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+  folderPath?: string;
+  projectCount?: number;
+  pendingJob?: PendingTerminalJob | null;
+  onDecision?: (generateCoverLetter: boolean) => void;
 }
 
-export const TerminalDrawer: FC<TerminalDrawerProps> = ({ isOpen, onClose }) => {
+function extractRoleFromJdText(rawText: string): string {
+  const lines = rawText.split("\n").map((l) => l.trim()).filter(Boolean);
+  for (const line of lines.slice(0, 15)) {
+    if (/role:|title:|position:/i.test(line)) {
+      return line.replace(/role:|title:|position:/i, "").trim();
+    }
+  }
+  for (const line of lines.slice(0, 15)) {
+    if (
+      /software engineer|cloud engineer|devops|architect|full stack|backend|frontend|data engineer|systems engineer|ml engineer|ai engineer|researcher/i.test(
+        line
+      )
+    ) {
+      return line.slice(0, 50).trim();
+    }
+  }
+  return lines[0]?.slice(0, 40) || "Senior Systems & Software Engineer";
+}
+
+export const TerminalDrawer: FC<TerminalDrawerProps> = ({
+  isOpen,
+  onClose,
+  folderPath = "./projects/",
+  projectCount = 4,
+  pendingJob,
+  onDecision,
+}) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
 
+  const pendingJobRef = useRef<PendingTerminalJob | null | undefined>(pendingJob);
+  const onDecisionRef = useRef<((generateCoverLetter: boolean) => void) | undefined>(onDecision);
+  const awaitingDecisionRef = useRef<boolean>(false);
+  const lastPromptedJobId = useRef<string | null>(null);
+
+  const isFeedingJdRef = useRef<boolean>(false);
+  const jdBufferRef = useRef<string>("");
+  const pastedJdTextRef = useRef<string>("");
+  const detectedRoleRef = useRef<string>("");
+
+  pendingJobRef.current = pendingJob;
+  onDecisionRef.current = onDecision;
+
   const [isMaximized, setIsMaximized] = useState<boolean>(false);
   const [connectionStatus, setConnectionStatus] = useState<
     "connecting" | "connected" | "disconnected" | "error"
   >("disconnected");
+
+  const startJdFeedPrompt = () => {
+    const term = terminalRef.current;
+    if (!term) return;
+    isFeedingJdRef.current = true;
+    jdBufferRef.current = "";
+    term.write(
+      `\r\n\x1b[36m====================================================\x1b[0m\r\n` +
+      `\x1b[1;33mCVENTS FACTORY: TARGET JOB DESCRIPTION INTAKE\x1b[0m\r\n` +
+      `\x1b[37mPaste your Job Description below.\x1b[0m\r\n` +
+      `\x1b[90m- Paste or type text, then press Enter or type ':submit' to confirm.\x1b[0m\r\n` +
+      `\x1b[90m- Type ':cancel' or press Ctrl+C to abort.\x1b[0m\r\n` +
+      `\x1b[36m====================================================\x1b[0m\r\n` +
+      `\x1b[1;36mJD>>> \x1b[0m`
+    );
+    term.focus();
+  };
+
+  const submitPastedJd = (rawText: string, term: Terminal) => {
+    isFeedingJdRef.current = false;
+    const clean = rawText.trim();
+    if (clean.length < 25) {
+      term.write(
+        `\r\n\x1b[31m[!] Job description text is too short (${clean.length} chars). Intake aborted.\x1b[0m\r\n\r\n$ `
+      );
+      return;
+    }
+
+    const roleName = extractRoleFromJdText(clean);
+    pastedJdTextRef.current = clean;
+    detectedRoleRef.current = roleName;
+
+    term.write(
+      `\r\n\x1b[36m----------------------------------------------------\x1b[0m\r\n` +
+      `\x1b[1;33mCVENTS FACTORY: NEW PIPELINE JOB TRIGGERED\x1b[0m\r\n` +
+      `\x1b[37mJob Title detected: \x1b[1;32m${roleName}\x1b[0m\r\n` +
+      `\x1b[37mProject Knowledge Base: \x1b[1;34m${folderPath}\x1b[0m \x1b[90m(${projectCount} projects loaded)\x1b[0m\r\n` +
+      `\x1b[36m----------------------------------------------------\x1b[0m\r\n` +
+      `\x1b[1;37mGenerate cover letter alongside resume? [y/N]: \x1b[0m`
+    );
+    awaitingDecisionRef.current = true;
+  };
+
+  const printPromptBanner = (job: PendingTerminalJob, term: Terminal) => {
+    pastedJdTextRef.current = job.rawText || "";
+    detectedRoleRef.current = job.roleName;
+
+    term.write(
+      `\r\n\x1b[36m----------------------------------------------------\x1b[0m\r\n` +
+      `\x1b[1;33mCVENTS FACTORY: NEW PIPELINE JOB TRIGGERED\x1b[0m\r\n` +
+      `\x1b[37mJob Title detected: \x1b[1;32m${job.roleName}\x1b[0m\r\n` +
+      `\x1b[37mProject Knowledge Base: \x1b[1;34m${job.folderPath}\x1b[0m \x1b[90m(${job.projectCount} projects loaded)\x1b[0m\r\n` +
+      `\x1b[36m----------------------------------------------------\x1b[0m\r\n` +
+      `\x1b[1;37mGenerate cover letter alongside resume? [y/N]: \x1b[0m`
+    );
+    awaitingDecisionRef.current = true;
+    lastPromptedJobId.current = job.id;
+    setTimeout(() => {
+      try {
+        term.focus();
+      } catch {
+        // ignore
+      }
+    }, 50);
+  };
+
+  useEffect(() => {
+    const handleTrigger = () => {
+      setTimeout(() => {
+        startJdFeedPrompt();
+      }, 200);
+    };
+    window.addEventListener("trigger-terminal-feed", handleTrigger);
+    return () => window.removeEventListener("trigger-terminal-feed", handleTrigger);
+  }, []);
 
   // Initialize or re-init xterm.js instance when drawer opens
   useEffect(() => {
@@ -67,10 +193,28 @@ export const TerminalDrawer: FC<TerminalDrawerProps> = ({ isOpen, onClose }) => 
     // Connect WebSocket
     connectSocket(term);
 
+    // If there is a pending job prompt on initial open, trigger it
+    if (pendingJobRef.current && pendingJobRef.current.id !== lastPromptedJobId.current) {
+      setTimeout(() => {
+        if (pendingJobRef.current && terminalRef.current) {
+          printPromptBanner(pendingJobRef.current, terminalRef.current);
+        }
+      }, 300);
+    }
+
     // Resize listener
     const handleResize = () => {
       try {
         fitAddon.fit();
+        if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+          wsRef.current.send(
+            JSON.stringify({
+              type: "resize",
+              cols: term.cols,
+              rows: term.rows,
+            })
+          );
+        }
       } catch {
         // ignore
       }
@@ -98,6 +242,7 @@ export const TerminalDrawer: FC<TerminalDrawerProps> = ({ isOpen, onClose }) => 
     }
 
     try {
+      term.reset();
       const token = await getSessionToken();
       const wsUrl = `${WS_BASE_URL}/ws/terminal?token=${token}`;
       const ws = new WebSocket(wsUrl);
@@ -105,6 +250,20 @@ export const TerminalDrawer: FC<TerminalDrawerProps> = ({ isOpen, onClose }) => 
 
       ws.onopen = () => {
         setConnectionStatus("connected");
+        try {
+          if (fitAddonRef.current) {
+            fitAddonRef.current.fit();
+          }
+          ws.send(
+            JSON.stringify({
+              type: "resize",
+              cols: term.cols,
+              rows: term.rows,
+            })
+          );
+        } catch {
+          // ignore
+        }
       };
 
       ws.onmessage = (event) => {
@@ -120,92 +279,153 @@ export const TerminalDrawer: FC<TerminalDrawerProps> = ({ isOpen, onClose }) => 
         setConnectionStatus("disconnected");
       };
 
-      // Local line buffer and command history for responsive terminal on Windows & POSIX
-      let lineBuffer = "";
-      const history: string[] = [];
-      let historyIdx = -1;
+      // Track typed text on the current line to catch quick 'feed' or 'jd' commands
+      let normalLineTracker = "";
 
-      // Stream user input from xterm to WebSocket with local character echo & line buffering
+      // Stream user input from xterm to WebSocket
       term.onData((data) => {
-        // 1. Enter / Return: submit line
-        if (data === "\r" || data === "\n") {
-          term.write("\r\n");
-          const cmdToSend = lineBuffer;
-          if (cmdToSend.trim().length > 0) {
-            history.push(cmdToSend);
-            historyIdx = history.length;
-          }
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(cmdToSend + "\r\n");
-          }
-          lineBuffer = "";
-          return;
-        }
+        // Intercept single keystroke decision if factory pipeline prompt is pending
+        if (awaitingDecisionRef.current) {
+          const isYes = data === "y" || data === "Y";
+          if (isYes || data === "n" || data === "N" || data === "\r" || data === "\n") {
+            awaitingDecisionRef.current = false;
+            const choiceEcho = isYes
+              ? "y\r\n\x1b[32m[+] COVER LETTER: ENABLED\x1b[0m"
+              : "N\r\n\x1b[33m[-] COVER LETTER: DISABLED\x1b[0m";
+            term.write(
+              `${choiceEcho}\r\n\x1b[90mFactory generation engine dispatched...\x1b[0m\r\n`
+            );
 
-        // 2. Backspace
-        if (data === "\x7f" || data === "\b") {
-          if (lineBuffer.length > 0) {
-            lineBuffer = lineBuffer.slice(0, -1);
-            term.write("\b \b");
-          }
-          return;
-        }
+            const role =
+              detectedRoleRef.current || pendingJobRef.current?.roleName || "Target Role";
+            const rawText =
+              pastedJdTextRef.current || pendingJobRef.current?.rawText || "";
 
-        // 3. Ctrl+C (Interrupt)
-        if (data === "\x03") {
-          term.write("^C\r\n");
-          lineBuffer = "";
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send("\x03\r\n");
-          }
-          return;
-        }
-
-        // 4. Ctrl+L (Clear Screen)
-        if (data === "\x0c") {
-          term.clear();
-          term.write(lineBuffer);
-          return;
-        }
-
-        // 5. Arrow Up (History Prev)
-        if (data === "\x1b[A") {
-          if (history.length > 0) {
-            if (historyIdx > 0) {
-              historyIdx--;
-            } else {
-              historyIdx = 0;
+            if (ws.readyState === WebSocket.OPEN) {
+              try {
+                ws.send(
+                  JSON.stringify({
+                    event: "cover_letter_decision",
+                    generate_cover_letter: isYes,
+                    role: role,
+                  })
+                );
+              } catch {
+                // ignore
+              }
             }
-            const prevCmd = history[historyIdx];
-            term.write("\r\x1b[K" + prevCmd);
-            lineBuffer = prevCmd;
+
+            if (
+              typeof window !== "undefined" &&
+              (window as any).processRealJdText &&
+              rawText
+            ) {
+              (window as any).processRealJdText(rawText, role, isYes);
+            }
+
+            onDecisionRef.current?.(isYes);
+
+            term.write(
+              `\x1b[36m[+] Feeder Bot dispatched: picked up JD sheet from desk\x1b[0m\r\n` +
+              `\x1b[36m[+] Deposited into intake box -> Factory active & chimney smoke billowing\x1b[0m\r\n\r\n$ `
+            );
+            return;
           }
+
+          // Any other key while prompt is active: alert with bell
+          term.write("\x07");
           return;
         }
 
-        // 6. Arrow Down (History Next)
-        if (data === "\x1b[B") {
-          if (historyIdx < history.length - 1) {
-            historyIdx++;
-            const nextCmd = history[historyIdx];
-            term.write("\r\x1b[K" + nextCmd);
-            lineBuffer = nextCmd;
-          } else {
-            historyIdx = history.length;
-            term.write("\r\x1b[K");
-            lineBuffer = "";
+        // Intercept Job Description text entry mode
+        if (isFeedingJdRef.current) {
+          // Interrupt / Cancel
+          if (data === "\x03") {
+            isFeedingJdRef.current = false;
+            jdBufferRef.current = "";
+            term.write("^C\r\n\x1b[33m[!] Job description intake cancelled.\x1b[0m\r\n\r\n$ ");
+            return;
           }
-          return;
-        }
 
-        // 7. Printable characters (including space and tab)
-        if (data >= " " || data === "\t") {
-          lineBuffer += data;
+          // Pasted multi-character chunk (pasting in xterm)
+          if (data.length > 5 || data.includes("\n") || data.includes("\r")) {
+            jdBufferRef.current += data;
+            const lineCount = data.split(/\r?\n/).filter(Boolean).length;
+            term.write(
+              `\r\n\x1b[32m[✓] Received pasted JD (${lineCount} lines, ${data.length} characters).\x1b[0m\r\n\x1b[90mPress Enter or type :submit to confirm and analyze...\x1b[0m\r\n\x1b[1;36mJD>>> \x1b[0m`
+            );
+            return;
+          }
+
+          // Enter key pressed
+          if (data === "\r" || data === "\n") {
+            term.write("\r\n");
+            const trimmed = jdBufferRef.current.trim();
+            if (trimmed.toLowerCase().endsWith(":cancel")) {
+              isFeedingJdRef.current = false;
+              jdBufferRef.current = "";
+              term.write("\x1b[33m[!] Job description intake cancelled.\x1b[0m\r\n\r\n$ ");
+              return;
+            }
+
+            if (
+              trimmed.toLowerCase().endsWith(":submit") ||
+              trimmed.toLowerCase().endsWith(":done") ||
+              trimmed.length > 25
+            ) {
+              const cleanText = trimmed.replace(/:(submit|done)$/i, "").trim();
+              submitPastedJd(cleanText, term);
+              return;
+            }
+
+            term.write(
+              "\x1b[90m(Paste JD text or type :submit to finish, :cancel to abort)\x1b[0m\r\n\x1b[1;36mJD>>> \x1b[0m"
+            );
+            return;
+          }
+
+          // Backspace
+          if (data === "\x7f" || data === "\b") {
+            if (jdBufferRef.current.length > 0) {
+              jdBufferRef.current = jdBufferRef.current.slice(0, -1);
+              term.write("\b \b");
+            }
+            return;
+          }
+
+          // Typing regular character
+          jdBufferRef.current += data;
           term.write(data);
           return;
         }
 
-        // 8. Other control characters: forward to socket
+        // --- Real-Time Native System Terminal Mode ---
+        // Catch quick commands typed in the shell like 'feed' or 'jd'
+        if (data === "\r" || data === "\n") {
+          const typedCmd = normalLineTracker.trim().toLowerCase();
+          normalLineTracker = "";
+          if (
+            typedCmd === "feed" ||
+            typedCmd === "feed jd" ||
+            typedCmd === "jd" ||
+            typedCmd === "/feed" ||
+            typedCmd === "/jd"
+          ) {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send("\x03"); // Cancel the typed line in shell
+            }
+            startJdFeedPrompt();
+            return;
+          }
+        } else if (data === "\x7f" || data === "\b") {
+          normalLineTracker = normalLineTracker.slice(0, -1);
+        } else if (data === "\x03") {
+          normalLineTracker = "";
+        } else if (data.length === 1 && data >= " ") {
+          normalLineTracker += data;
+        }
+
+        // Forward all raw keystrokes (characters, tabs, arrow keys, signals) directly to ConPTY
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(data);
         }
@@ -215,30 +435,36 @@ export const TerminalDrawer: FC<TerminalDrawerProps> = ({ isOpen, onClose }) => 
     }
   };
 
-  // Quick Command helper
-  const sendCommand = (cmd: string) => {
-    if (terminalRef.current) {
-      terminalRef.current.write(cmd + "\r\n");
-    }
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(cmd + "\r\n");
-    }
-  };
-
-  // Clear Terminal
-  const clearTerminal = () => {
-    if (terminalRef.current) {
-      terminalRef.current.clear();
-    }
-  };
-
   // Re-fit on maximize or open toggle
   useEffect(() => {
     const timer = setTimeout(() => {
-      fitAddonRef.current?.fit();
+      if (fitAddonRef.current && terminalRef.current) {
+        fitAddonRef.current.fit();
+        if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+          wsRef.current.send(
+            JSON.stringify({
+              type: "resize",
+              cols: terminalRef.current.cols,
+              rows: terminalRef.current.rows,
+            })
+          );
+        }
+      }
     }, 150);
     return () => clearTimeout(timer);
   }, [isMaximized, isOpen]);
+
+  // Respond to pending job prompts when terminal is already open
+  useEffect(() => {
+    if (
+      isOpen &&
+      pendingJob &&
+      terminalRef.current &&
+      pendingJob.id !== lastPromptedJobId.current
+    ) {
+      printPromptBanner(pendingJob, terminalRef.current);
+    }
+  }, [pendingJob, isOpen]);
 
   if (!isOpen) return null;
 
@@ -248,7 +474,7 @@ export const TerminalDrawer: FC<TerminalDrawerProps> = ({ isOpen, onClose }) => 
 
   return (
     <div
-      className={`fixed left-[58px] top-[22%] ${sizeClasses} bg-slate-950/95 border-2 border-sky-500/70 shadow-[4px_4px_0px_0px_rgba(2,6,23,0.95)] backdrop-blur-md flex flex-col rounded-none z-50 transition-all duration-200`}
+      className={`fixed left-[66px] top-[22%] ${sizeClasses} bg-slate-950/95 border-2 border-sky-500/70 shadow-[4px_4px_0px_0px_rgba(2,6,23,0.95)] backdrop-blur-md flex flex-col rounded-none z-50 transition-all duration-200`}
     >
       {/* Terminal Titlebar & Controls */}
       <div className="h-9 px-3 bg-slate-900/95 border-b border-sky-500/40 flex items-center justify-between shrink-0 select-none">
@@ -285,13 +511,6 @@ export const TerminalDrawer: FC<TerminalDrawerProps> = ({ isOpen, onClose }) => 
         {/* Window action buttons - 100% Voxel / Pixel Controls */}
         <div className="flex items-center gap-1.5 text-slate-400 font-pixel">
           <button
-            onClick={clearTerminal}
-            title="Clear Terminal Screen"
-            className="px-1.5 py-0.5 rounded-none font-pixel text-[9px] uppercase tracking-wide bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-sky-300 border border-slate-700 hover:border-sky-400 shadow-[1px_1px_0px_0px_rgba(2,6,23,0.9)] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer"
-          >
-            CLR
-          </button>
-          <button
             onClick={() => terminalRef.current && connectSocket(terminalRef.current)}
             title="Reconnect Session"
             className="px-1.5 py-0.5 rounded-none font-pixel text-[9px] uppercase tracking-wide bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-sky-300 border border-slate-700 hover:border-sky-400 shadow-[1px_1px_0px_0px_rgba(2,6,23,0.9)] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer"
@@ -315,30 +534,18 @@ export const TerminalDrawer: FC<TerminalDrawerProps> = ({ isOpen, onClose }) => 
         </div>
       </div>
 
-      {/* Preset Quick Command Chips - 100% Voxel / Pixel Buttons */}
-      <div className="px-3 py-1.5 bg-slate-900/80 border-b border-sky-500/20 flex items-center gap-2 overflow-x-auto select-none shrink-0">
-        <span className="font-pixel text-slate-400 text-[9px] uppercase tracking-wider">quick:</span>
+      {/* Sleek Subheader Action Bar */}
+      <div className="px-3 py-1 bg-slate-900/80 border-b border-sky-500/20 flex items-center justify-between select-none shrink-0">
         <button
-          onClick={() => sendCommand("python -m pytest tests -q")}
-          className="px-2 py-0.5 rounded-none font-pixel text-[9px] tracking-wide bg-slate-850 hover:bg-slate-800 text-sky-300 border border-sky-500/40 shadow-[1px_1px_0px_0px_rgba(2,6,23,0.9)] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center gap-1"
-          title="Run pytest unit tests"
+          onClick={startJdFeedPrompt}
+          className="px-2 py-0.5 rounded-none font-pixel text-[9px] tracking-wide bg-sky-950/90 hover:bg-sky-900 text-sky-200 border border-sky-400 font-bold shadow-[1px_1px_0px_0px_rgba(2,6,23,0.9)] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center gap-1 shrink-0"
+          title="Paste Target Job Description directly into terminal"
         >
-          <span className="text-sky-400 font-pixel">&gt;</span> pytest
+          <span className="text-sky-400 font-pixel">▶</span> FEED JD
         </button>
-        <button
-          onClick={() => sendCommand("ollama list")}
-          className="px-2 py-0.5 rounded-none font-pixel text-[9px] tracking-wide bg-slate-850 hover:bg-slate-800 text-amber-300 border border-amber-500/40 shadow-[1px_1px_0px_0px_rgba(2,6,23,0.9)] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center gap-1"
-          title="Query Ollama models"
-        >
-          <span className="text-amber-400 font-pixel">&gt;</span> ollama
-        </button>
-        <button
-          onClick={() => sendCommand("python -V ; node -v")}
-          className="px-2 py-0.5 rounded-none font-pixel text-[9px] tracking-wide bg-slate-850 hover:bg-slate-800 text-emerald-300 border border-emerald-500/40 shadow-[1px_1px_0px_0px_rgba(2,6,23,0.9)] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center gap-1"
-          title="Check runtime versions"
-        >
-          <span className="text-emerald-400 font-pixel">&gt;</span> versions
-        </button>
+        <span className="font-pixel text-[8px] text-slate-500 uppercase tracking-widest">
+          Type &apos;feed&apos; or paste JD directly
+        </span>
       </div>
 
       {/* xterm Canvas Container */}

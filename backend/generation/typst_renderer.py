@@ -96,7 +96,7 @@ class TypstRenderer:
 
         try:
             # Use official python-typst compiler bindings
-            typst.compile(temp_typ_path, output=output_pdf_path)
+            typst.compile(str(temp_typ_path), output=str(output_pdf_path))
         except Exception as exc:
             # Check if standalone CLI is available as fallback
             typst_cli = shutil.which("typst")

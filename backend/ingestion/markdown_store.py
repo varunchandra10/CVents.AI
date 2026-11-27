@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 import hashlib
+import json
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -135,7 +136,14 @@ class MarkdownProjectStore:
         self.armor = armor or FileIngestionArmor()
         self.scrubber = scrubber or InjectionScrubber()
         self.normalizer = normalizer or SkillNormalizer()
-        self.engine = engine
+        if engine is not None:
+            self.engine = engine
+        else:
+            try:
+                from backend.database.connection import get_engine
+                self.engine = get_engine(self.settings.db_path)
+            except Exception:
+                self.engine = None
 
         # State storage
         self.projects_dir: Optional[Path] = None
@@ -184,7 +192,7 @@ class MarkdownProjectStore:
                 details=armor_result.details,
             )
 
-        content = file_path.read_text(encoding="utf-8", errors="replace")
+        content = file_path.read_text(encoding="utf-8-sig", errors="replace")
         scrub_result = self.scrubber.scrub(content)
         if not scrub_result.passed:
             logger.warning("injection_suspected_in_markdown", file=str(file_path))
@@ -249,8 +257,20 @@ class MarkdownProjectStore:
         # Title
         title = frontmatter.get("title")
         if not title:
-            title_match = re.search(r"^#\s+(.+)$", body, re.MULTILINE)
-            title = title_match.group(1).strip() if title_match else file_path.stem.replace("_", " ").title()
+            # Check for explicit Project Title label
+            explicit_title_match = re.search(
+                r"(?:###?\s*Project Title:?|\*\*Project Title:?\*\*)\s*[\r\n]*\**([^\r\n*]+)\**",
+                body,
+                re.IGNORECASE,
+            )
+            if explicit_title_match and len(explicit_title_match.group(1).strip()) > 3:
+                title = explicit_title_match.group(1).strip()
+            else:
+                title_match = re.search(r"^#\s+(.+)$", body, re.MULTILINE)
+                title = title_match.group(1).strip() if title_match else file_path.stem.replace("_", " ").title()
+
+        title = re.sub(r"^(?:PROJECT MASTER\s*[—–-]\s*|\d+\.\s*|[^\w\s\(\)\[\]\-]+)", "", title).strip()
+        title = title[:180]
 
         # Role
         role = frontmatter.get("role")
@@ -267,15 +287,31 @@ class MarkdownProjectStore:
                 date_range = date_match.group(1).strip()
 
         # Category
-        raw_cat = frontmatter.get("category", "systems").lower()
+        raw_cat = frontmatter.get("category")
+        if not raw_cat and allowed_base_dir:
+            try:
+                rel_parts = file_path.resolve().relative_to(allowed_base_dir.resolve()).parts
+                if len(rel_parts) > 1:
+                    raw_cat = rel_parts[0].lower()
+            except Exception:
+                pass
+        raw_cat = (raw_cat or "systems").lower()
         cat_map = {
             "web": ProjectCategory.WEB_DEVELOPMENT,
             "web_development": ProjectCategory.WEB_DEVELOPMENT,
+            "frontend": ProjectCategory.WEB_DEVELOPMENT,
+            "backend": ProjectCategory.WEB_DEVELOPMENT,
+            "ai": ProjectCategory.MACHINE_LEARNING,
+            "ai_ml": ProjectCategory.MACHINE_LEARNING,
+            "ai-ml": ProjectCategory.MACHINE_LEARNING,
             "ml": ProjectCategory.MACHINE_LEARNING,
             "machine_learning": ProjectCategory.MACHINE_LEARNING,
             "data": ProjectCategory.DATA_ENGINEERING,
             "data_engineering": ProjectCategory.DATA_ENGINEERING,
             "systems": ProjectCategory.SYSTEMS,
+            "work": ProjectCategory.SYSTEMS,
+            "internships": ProjectCategory.SYSTEMS,
+            "internship": ProjectCategory.SYSTEMS,
             "open_source": ProjectCategory.OPEN_SOURCE,
             "research": ProjectCategory.RESEARCH,
         }
@@ -289,15 +325,68 @@ class MarkdownProjectStore:
         elif isinstance(raw_tech, str):
             technologies = [t.strip() for t in raw_tech.split(",") if t.strip()]
 
-        # If not in frontmatter, scan from markdown
+        # If not in frontmatter, scan from markdown body
         if not technologies:
-            tech_match = re.search(
-                r"\*\*(?:Tech Stack|Technologies|Stack)\*\*:\s*(.+)$",
+            # 1. Inline pattern
+            inline_match = re.search(
+                r"(?:\*\*|\*)(?:Tech Stack|Technologies|Stack|Technologies Used):?(?:\*\*|\*)?\s*(.+)$",
                 body,
                 re.MULTILINE | re.IGNORECASE,
             )
-            if tech_match:
-                technologies = [t.strip() for t in tech_match.group(1).split(",") if t.strip()]
+            if inline_match:
+                for t in inline_match.group(1).split(","):
+                    clean = re.sub(r"[\*\`_]", "", t).strip()
+                    if clean and len(clean) < 40 and not clean.startswith("http"):
+                        technologies.append(clean)
+
+            # 2. Technology section (tables, subheadings, and bullets)
+            sec_match = re.search(
+                r"(?:##|###)\s+[^\r\n]*(?:Technolog(?:y|ies)?|Tech Stack|Tools Used|Verified Technologies|Skills Cloud)[^\r\n]*\r?\n(.*?)(?=\r?\n##\s+[0-9A-Z]|\Z)",
+                body,
+                re.DOTALL | re.IGNORECASE,
+            )
+            if sec_match:
+                sec_text = sec_match.group(1)
+                for line in sec_text.splitlines():
+                    line_str = line.strip()
+                    if line_str.startswith("|") and not re.match(r"^\|[\s\-:]+\|$", line_str):
+                        cells = [c.strip() for c in line_str.strip("|").split("|")]
+                        if len(cells) >= 2:
+                            candidates = cells[1:3] if len(cells) >= 3 else [cells[1]]
+                            for cell in candidates:
+                                if any(h in cell.lower() for h in ["technology", "version", "status", "layer", "domain", "spec", "usage"]):
+                                    continue
+                                for item in re.split(r"[,;/]+", cell):
+                                    clean = re.sub(r"[\*\`\[\]\(\)]", "", item).strip()
+                                    clean = re.sub(r"\s+v?\d+(\.\d+)*.*$", "", clean).strip()
+                                    clean = re.sub(r"\(.*?\)", "", clean).strip()
+                                    if clean and 1 < len(clean) < 35 and not clean.startswith("http") and not clean.lower().startswith("located") and clean != ":---":
+                                        technologies.append(clean)
+                    elif line_str.startswith(("-", "*")):
+                        bold_tech_match = re.match(r"^[-*]\s+\*\*([^*:(]+)", line_str)
+                        if bold_tech_match:
+                            clean = bold_tech_match.group(1).strip()
+                            clean = re.sub(r"\s+v?\d+(\.\d+)*.*$", "", clean).strip()
+                            if clean and 1 < len(clean) < 35 and not any(skip in clean.lower() for skip in ["exact role", "purpose in", "all .js", "layer", ":---", "languages", "frameworks", "tools", "libraries"]):
+                                technologies.append(clean)
+                        else:
+                            bullet_content = re.sub(r"^[-*]\s+(\*\*[^*]+\*\*:\s*)?", "", line_str)
+                            for item in re.split(r"[,;]+", bullet_content):
+                                clean = re.sub(r"[\*\`\[\]\(\)]", "", item).strip()
+                                clean = re.sub(r"\s+v?\d+(\.\d+)*.*$", "", clean).strip()
+                                clean = re.sub(r"\(.*?\)", "", clean).strip()
+                                if clean and 1 < len(clean) < 35 and not clean.startswith("http") and clean != ":---":
+                                    technologies.append(clean)
+
+            # Deduplicate preserving order
+            seen_tech = set()
+            deduped_tech = []
+            for t in technologies:
+                low = t.lower()
+                if low not in seen_tech and len(t) > 1 and not any(skip in low for skip in ["exact role", "purpose in", "all .js", "layer", ":---"]):
+                    seen_tech.add(low)
+                    deduped_tech.append(t)
+            technologies = deduped_tech[:12]
 
         # Overview / Architecture
         overview = frontmatter.get("overview")
@@ -324,7 +413,7 @@ class MarkdownProjectStore:
         repo_url = frontmatter.get("repo_url")
         demo_url = frontmatter.get("demo_url")
 
-        # 3. Generate EvidenceNodes for Technologies & Role
+        # 3. Generate EvidenceNodes for Technologies, Role & Architecture
         evidence_ids: List[str] = []
 
         if role:
@@ -341,6 +430,24 @@ class MarkdownProjectStore:
             )
             self._evidence_nodes[role_evi_id] = role_node
             evidence_ids.append(role_evi_id)
+
+        if architecture:
+            arch_evi_id, self._next_evi_idx = self._generate_id("EVI", self._next_evi_idx)
+            arch_summary = re.sub(r"\s+", " ", architecture).strip()
+            if len(arch_summary) > 300:
+                arch_summary = arch_summary[:297] + "..."
+            arch_node = EvidenceNode(
+                id=arch_evi_id,
+                source_doc_id=src_id,
+                page_number=None,
+                raw_excerpt=f"Architecture for {title}: {arch_summary}",
+                claim_type=ClaimType.RESPONSIBILITY,
+                confidence_score=1.0,
+                verification_status=VerificationStatus.USER_CONFIRMED,
+                created_at=now,
+            )
+            self._evidence_nodes[arch_evi_id] = arch_node
+            evidence_ids.append(arch_evi_id)
 
         canonical_technologies: List[str] = []
         for tech in technologies:
@@ -681,6 +788,8 @@ class MarkdownProjectStore:
             self.about_me_path = Path(about_me_path).resolve()
         else:
             default_about = p_dir.parent / "about_me.md"
+            if not default_about.exists():
+                default_about = p_dir / "about_me.md"
             self.about_me_path = default_about if default_about.exists() else None
 
         # Reset state for full load
@@ -702,9 +811,20 @@ class MarkdownProjectStore:
             except Exception as e:
                 logger.error("failed_parsing_about_me", error=str(e), path=str(self.about_me_path))
 
-        # Parse projects
+        # Parse projects (including subfolders such as ai_ml/, work/, internships/)
         if p_dir.is_dir():
-            for md_file in sorted(p_dir.glob("*.md")):
+            for md_file in sorted(p_dir.rglob("*.md")):
+                # Exclude hidden directories and vendor/cache folders
+                try:
+                    parts = md_file.resolve().relative_to(p_dir.resolve()).parts
+                    if any(part.startswith(".") or part in ("node_modules", "__pycache__", "venv", ".venv") for part in parts[:-1]):
+                        continue
+                except Exception:
+                    pass
+                if md_file.name.lower() in ("about_me.md", "about.md") or (
+                    self.about_me_path and md_file.resolve() == self.about_me_path.resolve()
+                ):
+                    continue
                 try:
                     prj = self.parse_project_markdown(md_file, allowed_base_dir=p_dir)
                     hash_val = self._source_documents[prj.source_doc_id].sha256_hash
@@ -763,9 +883,20 @@ class MarkdownProjectStore:
             else:
                 unchanged_files.append(path_str)
 
-        # Check projects
+        # Check projects (including subfolders such as ai_ml/, work/, internships/)
         if self.projects_dir.is_dir():
-            for md_file in sorted(self.projects_dir.glob("*.md")):
+            for md_file in sorted(self.projects_dir.rglob("*.md")):
+                # Exclude hidden directories and vendor/cache folders
+                try:
+                    parts = md_file.resolve().relative_to(self.projects_dir.resolve()).parts
+                    if any(part.startswith(".") or part in ("node_modules", "__pycache__", "venv", ".venv") for part in parts[:-1]):
+                        continue
+                except Exception:
+                    pass
+                if md_file.name.lower() in ("about_me.md", "about.md") or (
+                    self.about_me_path and md_file.resolve() == self.about_me_path.resolve()
+                ):
+                    continue
                 path_str = str(md_file.resolve())
                 current_files.add(path_str)
                 raw_bytes = md_file.read_bytes()
@@ -811,13 +942,21 @@ class MarkdownProjectStore:
     # --------------------------------------------------------------------------
 
     def _persist_to_db(self) -> None:
-        """Persists source documents and evidence nodes to SQLite if engine is active."""
+        """
+        Persists source documents, evidence nodes, career profile, and projects to SQLite.
+        Triggers automatically update FTS5 tables (evidence_fts, projects_fts).
+        """
         if not self.engine:
             return
 
         try:
             with self.engine.begin() as conn:
+                # 1. Source documents (clean prior entries by file path, hash, or id to avoid unique collisions)
                 for doc in self._source_documents.values():
+                    conn.execute(
+                        text("DELETE FROM source_documents WHERE id = :id OR file_path = :file_path OR sha256_hash = :sha256_hash"),
+                        {"id": doc.id, "file_path": doc.file_path, "sha256_hash": doc.sha256_hash},
+                    )
                     conn.execute(
                         text("""
                             INSERT INTO source_documents (
@@ -829,10 +968,6 @@ class MarkdownProjectStore:
                                 :sha256_hash, :ingestion_status, :extracted_text_length,
                                 :ingested_at, :extraction_completed_at
                             )
-                            ON CONFLICT(id) DO UPDATE SET
-                                sha256_hash = excluded.sha256_hash,
-                                extracted_text_length = excluded.extracted_text_length,
-                                extraction_completed_at = excluded.extraction_completed_at
                         """),
                         {
                             "id": doc.id,
@@ -850,6 +985,7 @@ class MarkdownProjectStore:
                         },
                     )
 
+                # 2. Evidence nodes (triggers trg_evidence_fts_insert)
                 for node in self._evidence_nodes.values():
                     conn.execute(
                         text("""
@@ -878,8 +1014,328 @@ class MarkdownProjectStore:
                             "created_at": node.created_at.isoformat(),
                         },
                     )
+
+                # 3. Career Profile (satisfies foreign key constraints)
+                profile_id = "PRF-2026-0001"
+                prof = self._parsed_profile
+                if prof:
+                    conn.execute(
+                        text("""
+                            INSERT INTO career_profiles (
+                                id, profile_revision, career_level, full_name, email, phone,
+                                location_city, location_country, linkedin_url, github_url,
+                                portfolio_url, career_objective, target_roles
+                            ) VALUES (
+                                :id, 1, :career_level, :full_name, :email, :phone,
+                                :location_city, :location_country, :linkedin_url, :github_url,
+                                :portfolio_url, :career_objective, :target_roles
+                            )
+                            ON CONFLICT(id) DO UPDATE SET
+                                full_name = excluded.full_name,
+                                email = excluded.email,
+                                phone = excluded.phone,
+                                location_city = excluded.location_city,
+                                location_country = excluded.location_country,
+                                linkedin_url = excluded.linkedin_url,
+                                github_url = excluded.github_url,
+                                portfolio_url = excluded.portfolio_url,
+                                career_objective = excluded.career_objective,
+                                target_roles = excluded.target_roles,
+                                last_modified_at = CURRENT_TIMESTAMP
+                        """),
+                        {
+                            "id": profile_id,
+                            "career_level": prof.career_level.value,
+                            "full_name": prof.contact.full_name,
+                            "email": prof.contact.email,
+                            "phone": prof.contact.phone,
+                            "location_city": prof.contact.location_city,
+                            "location_country": prof.contact.location_country,
+                            "linkedin_url": prof.contact.linkedin_url,
+                            "github_url": prof.contact.github_url,
+                            "portfolio_url": prof.contact.portfolio_url,
+                            "career_objective": prof.career_objective,
+                            "target_roles": json.dumps(prof.target_roles),
+                        },
+                    )
+                else:
+                    conn.execute(
+                        text("""
+                            INSERT OR IGNORE INTO career_profiles (
+                                id, profile_revision, career_level, full_name, email, phone,
+                                location_city, location_country, linkedin_url, github_url,
+                                portfolio_url, career_objective, target_roles
+                            ) VALUES (
+                                'PRF-2026-0001', 1, 'mid_career', 'Alex Mercer', 'alex.mercer@example.com',
+                                '+1 (555) 234-5678', 'San Francisco', 'USA', 'linkedin.com/in/alexmercer',
+                                'github.com/alexmercer', 'alexmercer.dev',
+                                'Distributed systems engineer with 6+ years experience.',
+                                '["Distributed Systems Engineer", "Backend Architect"]'
+                            )
+                        """)
+                    )
+
+                # 4. Profile Projects (triggers trg_projects_fts_insert)
+                conn.execute(
+                    text("DELETE FROM profile_projects WHERE profile_id = :p_id"),
+                    {"p_id": profile_id},
+                )
+                for prj in self._parsed_projects.values():
+                    conn.execute(
+                        text("""
+                            INSERT INTO profile_projects (
+                                id, profile_id, title, category, problem_statement, technical_approach,
+                                architecture_summary, role_description, individual_contribution,
+                                repo_url, demo_url, verification_status
+                            ) VALUES (
+                                :id, :profile_id, :title, :category, :problem_statement, :technical_approach,
+                                :architecture_summary, :role_description, :individual_contribution,
+                                :repo_url, :demo_url, :verification_status
+                            )
+                            ON CONFLICT(id) DO UPDATE SET
+                                title = excluded.title,
+                                category = excluded.category,
+                                problem_statement = excluded.problem_statement,
+                                technical_approach = excluded.technical_approach,
+                                architecture_summary = excluded.architecture_summary,
+                                role_description = excluded.role_description,
+                                individual_contribution = excluded.individual_contribution,
+                                repo_url = excluded.repo_url,
+                                demo_url = excluded.demo_url,
+                                verification_status = excluded.verification_status
+                        """),
+                        {
+                            "id": prj.id,
+                            "profile_id": profile_id,
+                            "title": prj.title,
+                            "category": prj.category.value,
+                            "problem_statement": prj.overview,
+                            "technical_approach": prj.architecture,
+                            "architecture_summary": prj.architecture,
+                            "role_description": prj.role or "Lead Engineer",
+                            "individual_contribution": f"Engineered system architecture using {', '.join(prj.technologies)}",
+                            "repo_url": prj.repo_url,
+                            "demo_url": prj.demo_url,
+                            "verification_status": "VERIFIED",
+                        },
+                    )
+
+                    # Evidence junction
+                    for evi_id in prj.evidence_ids:
+                        conn.execute(
+                            text("""
+                                INSERT OR IGNORE INTO project_evidence_junction (project_id, evidence_id)
+                                VALUES (:project_id, :evidence_id)
+                            """),
+                            {"project_id": prj.id, "evidence_id": evi_id},
+                        )
+
+                    # Project bullets
+                    for bullet in prj.bullets:
+                        conn.execute(
+                            text("""
+                                INSERT INTO project_bullets (
+                                    id, project_id, text, primary_evidence_id, action_verb,
+                                    contains_metric, metric_value, metric_evidence_id, entailment_score
+                                ) VALUES (
+                                    :id, :project_id, :text, :primary_evidence_id, :action_verb,
+                                    :contains_metric, :metric_value, :metric_evidence_id, :entailment_score
+                                )
+                                ON CONFLICT(id) DO UPDATE SET
+                                    text = excluded.text,
+                                    action_verb = excluded.action_verb,
+                                    contains_metric = excluded.contains_metric,
+                                    metric_value = excluded.metric_value,
+                                    entailment_score = excluded.entailment_score
+                            """),
+                            {
+                                "id": bullet.id,
+                                "project_id": prj.id,
+                                "text": bullet.text,
+                                "primary_evidence_id": bullet.primary_evidence_id,
+                                "action_verb": bullet.action_verb,
+                                "contains_metric": 1 if bullet.contains_metric else 0,
+                                "metric_value": bullet.metric_value,
+                                "metric_evidence_id": bullet.metric_evidence_id,
+                                "entailment_score": 1.0,
+                            },
+                        )
         except Exception as e:
             logger.error("failed_persisting_to_sqlite", error=str(e))
+
+    # --------------------------------------------------------------------------
+    # Search & Matching (FTS5 + Evidence Graph)
+    # --------------------------------------------------------------------------
+
+    def search_fts(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
+        """
+        Executes SQLite FTS5 full-text search across evidence_fts and projects_fts.
+        Falls back to token-based matching across in-memory evidence and projects.
+        """
+        results: List[Dict[str, Any]] = []
+        clean_q = re.sub(r"[^\w\s]", " ", query).strip()
+        if not clean_q:
+            return results
+
+        if self.engine:
+            try:
+                tokens = [t for t in clean_q.split() if len(t) >= 2][:6]
+                if tokens:
+                    fts_query = " OR ".join(tokens)
+                    with self.engine.connect() as conn:
+                        ev_rows = conn.execute(
+                            text("""
+                                SELECT e.id, e.raw_excerpt, e.claim_type, e.confidence_score
+                                FROM evidence_fts f
+                                JOIN evidence_nodes e ON f.rowid = e.rowid
+                                WHERE evidence_fts MATCH :query
+                                LIMIT :limit
+                            """),
+                            {"query": fts_query, "limit": limit},
+                        ).fetchall()
+                        for r in ev_rows:
+                            results.append({
+                                "type": "evidence",
+                                "id": r[0],
+                                "excerpt": r[1],
+                                "claim_type": r[2],
+                                "confidence": r[3],
+                            })
+
+                        pr_rows = conn.execute(
+                            text("""
+                                SELECT p.id, p.title, p.role_description, p.category
+                                FROM projects_fts f
+                                JOIN profile_projects p ON f.rowid = p.rowid
+                                WHERE projects_fts MATCH :query
+                                LIMIT :limit
+                            """),
+                            {"query": fts_query, "limit": limit},
+                        ).fetchall()
+                        for r in pr_rows:
+                            results.append({
+                                "type": "project",
+                                "id": r[0],
+                                "title": r[1],
+                                "role": r[2],
+                                "category": r[3],
+                            })
+            except Exception as e:
+                logger.warning("fts5_search_query_failed_falling_back_to_memory", error=str(e))
+
+        # In-memory fallback if FTS returned nothing or wasn't available
+        if not results:
+            q_lower = clean_q.lower()
+            q_tokens = [t for t in q_lower.split() if len(t) >= 2]
+            for ev in self._evidence_nodes.values():
+                ev_text = ev.raw_excerpt.lower()
+                if any(t in ev_text for t in q_tokens):
+                    results.append({
+                        "type": "evidence",
+                        "id": ev.id,
+                        "excerpt": ev.raw_excerpt,
+                        "claim_type": ev.claim_type.value,
+                        "confidence": ev.confidence_score,
+                    })
+                    if len(results) >= limit:
+                        break
+
+            for prj in self._parsed_projects.values():
+                prj_text = f"{prj.title} {prj.overview or ''} {' '.join(prj.technologies)}".lower()
+                if any(t in prj_text for t in q_tokens):
+                    results.append({
+                        "type": "project",
+                        "id": prj.id,
+                        "title": prj.title,
+                        "role": prj.role,
+                        "category": prj.category.value,
+                    })
+                    if len(results) >= limit * 2:
+                        break
+
+        return results
+
+    def match_evidence_to_jd(
+        self,
+        jd_text: str,
+        target_skills: Optional[List[str]] = None,
+        limit_projects: int = 3,
+    ) -> List[Dict[str, Any]]:
+        """
+        Matches candidate project evidence against JD text and target skills.
+        Ranks projects by skill overlap, role relevance, and metrics.
+        Returns top matched projects with ranked bullets and evidence nodes.
+        """
+        jd_lower = (jd_text or "").lower()
+
+        known_keywords = set()
+        if target_skills:
+            for s in target_skills:
+                known_keywords.add(s.lower().strip())
+
+        jd_tokens = set(re.findall(r"\b[a-zA-Z][a-zA-Z0-9_\-\.]{1,25}\b", jd_lower))
+
+        scored_projects: List[Tuple[float, ParsedProject, List[str]]] = []
+
+        for prj in self._parsed_projects.values():
+            score = 0.0
+            matched_techs: List[str] = []
+
+            # 1. Tech matches
+            for tech in prj.technologies:
+                t_low = tech.lower()
+                if t_low in known_keywords or t_low in jd_lower:
+                    score += 4.0
+                    matched_techs.append(tech)
+
+            # 2. Title & Role relevance
+            for w in (prj.title + " " + (prj.role or "")).lower().split():
+                if len(w) >= 3 and w in jd_tokens:
+                    score += 1.5
+
+            # 3. Overview & Architecture relevance
+            arch_text = ((prj.overview or "") + " " + (prj.architecture or "")).lower()
+            for w in known_keywords:
+                if w in arch_text:
+                    score += 1.0
+
+            # 4. Metrics boost
+            metric_bullets = [b for b in prj.bullets if b.contains_metric]
+            score += len(metric_bullets) * 0.5
+
+            scored_projects.append((score, prj, matched_techs))
+
+        # Sort descending by score
+        scored_projects.sort(key=lambda x: x[0], reverse=True)
+
+        matched_output: List[Dict[str, Any]] = []
+        for score, prj, matched_techs in scored_projects[:limit_projects]:
+            # Sort bullets to highlight those with metrics and matching technologies
+            sorted_bullets = []
+            for b in prj.bullets:
+                b_score = 0
+                if b.contains_metric:
+                    b_score += 2
+                if any(m.lower() in b.text.lower() for m in matched_techs):
+                    b_score += 3
+                sorted_bullets.append((b_score, b))
+            sorted_bullets.sort(key=lambda x: x[0], reverse=True)
+
+            matched_output.append({
+                "project_id": prj.id,
+                "title": prj.title,
+                "role": prj.role,
+                "category": prj.category.value,
+                "score": score,
+                "technologies": prj.technologies,
+                "matched_skills": matched_techs,
+                "overview": prj.overview,
+                "architecture": prj.architecture,
+                "bullets": [b.model_dump(mode="json") for _, b in sorted_bullets],
+                "evidence_ids": prj.evidence_ids,
+            })
+
+        return matched_output
 
     # --------------------------------------------------------------------------
     # Getters

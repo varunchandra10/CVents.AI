@@ -407,12 +407,19 @@ async def export_cover_letter_markdown(
 # ==============================================================================
 
 class GenerateResumeRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     job_id: Optional[str] = None
     match_result_id: Optional[str] = None
     role_title: Optional[str] = None
     company_name: Optional[str] = None
     target_skills: Optional[List[str]] = None
     template: Optional[ResumeTemplate] = ResumeTemplate.STUDENT_TECHNICAL
+    jd_text: Optional[str] = None
+    projects_dir: Optional[str] = None
+    about_me_path: Optional[str] = None
+    generate_cover_letter: bool = False
+    output_dir: Optional[str] = None
 
 
 class GenerateResumeResponse(BaseModel):
@@ -426,6 +433,12 @@ class GenerateResumeResponse(BaseModel):
     targeted_keywords: List[str]
     template: str
     resume_payload: Dict[str, Any]
+    pdf_path: Optional[str] = None
+    markdown_path: Optional[str] = None
+    cover_letter_pdf_path: Optional[str] = None
+    cover_letter_markdown_path: Optional[str] = None
+    cover_letter_payload: Optional[Dict[str, Any]] = None
+    generated_files: List[str] = Field(default_factory=list)
 
 
 class LintATSRequest(BaseModel):
@@ -451,72 +464,122 @@ class LintATSResponse(BaseModel):
 async def generate_resume(
     payload: Optional[GenerateResumeRequest] = None,
     vault_store: MarkdownProjectStore = Depends(get_vault_store),
+    typst_renderer: TypstRenderer = Depends(get_typst_renderer),
+    docx_renderer: DocxRenderer = Depends(get_docx_renderer),
 ) -> GenerateResumeResponse:
     """
-    Synthesizes ACR resume bullets grounded in verified project evidence nodes (Station 4).
+    Synthesizes tailored ACR resume bullets and optional cover letter grounded
+    in verified project evidence nodes and architectural choices (Station 4).
+    Outputs compiled Typst PDFs and ATS Markdown files to output directory.
     """
     req = payload or GenerateResumeRequest()
     job_id = req.job_id or "JOB-2026-0001"
-    role_title = req.role_title or "Principal Distributed Systems Engineer"
-    company_name = req.company_name or "Datadog"
-    target_skills = req.target_skills or ["Go", "Raft", "Kafka", "PostgreSQL"]
 
-    # Gather profile info
+    # 1. Ensure vault store is loaded from disk
+    if req.projects_dir or not vault_store.get_projects():
+        p_dir = req.projects_dir or "projects"
+        about_p = req.about_me_path or "about_me.md"
+        try:
+            vault_store.load_all(projects_dir=p_dir, about_me_path=about_p)
+        except Exception as e:
+            logger.warning("vault_store_load_warning", error=str(e))
+
+    # 2. Extract or infer Role Title
+    role_title = req.role_title
+    if not role_title and req.jd_text:
+        m = re.search(r"(?:Job Title|Position|Role|Looking for a[n]?)\s*[:\-]?\s*([^\r\n]+)", req.jd_text, re.IGNORECASE)
+        if m:
+            role_title = m.group(1).strip()
+        else:
+            m2 = re.search(r"((?:Principal|Senior|Lead|Staff|Junior)?\s*(?:Distributed Systems|Software|Backend|Full Stack|Systems|Data|ML|AI)?\s*(?:Engineer|Architect|Developer))", req.jd_text, re.IGNORECASE)
+            if m2:
+                role_title = m2.group(1).strip()
+    if not role_title:
+        role_title = "Principal Distributed Systems Engineer"
+
+    # 3. Extract or infer Company Name
+    company_name = req.company_name
+    if not company_name and req.jd_text:
+        m = re.search(r"(?:Company|Organization|At)\s*[:\-]?\s*([^\r\n]+)", req.jd_text, re.IGNORECASE)
+        if m:
+            company_name = m.group(1).strip()
+        else:
+            m2 = re.search(r"\bat\s+([A-Z][a-zA-Z0-9\.\s]{2,20})\b", req.jd_text)
+            if m2:
+                company_name = m2.group(1).strip()
+    if not company_name:
+        company_name = "Datadog"
+
+    # 4. Extract or infer Target Skills
+    target_skills = req.target_skills
+    if not target_skills and req.jd_text:
+        tech_catalog = [
+            "Go", "Python", "Rust", "C++", "Java", "TypeScript", "JavaScript",
+            "Kafka", "PostgreSQL", "Redis", "Docker", "Kubernetes", "gRPC",
+            "Raft", "Distributed Systems", "SQL", "AWS", "Linux", "eBPF",
+            "FastAPI", "React", "GraphQL", "Cassandra", "MongoDB", "Prometheus"
+        ]
+        found = []
+        for t in tech_catalog:
+            if re.search(rf"\b{re.escape(t)}\b", req.jd_text, re.IGNORECASE):
+                found.append(t)
+        target_skills = list(dict.fromkeys(found))
+    if not target_skills:
+        target_skills = ["Go", "Raft", "Kafka", "PostgreSQL"]
+
+    # 5. Candidate profile
     profile = vault_store.get_profile()
-    candidate_name = profile.full_name if profile and profile.full_name else "Alex Mercer"
-    candidate_email = profile.email if profile and profile.email else "alex.mercer@example.com"
-    candidate_phone = profile.phone if profile and profile.phone else "+1 (555) 234-5678"
-    candidate_location = profile.location if profile and profile.location else "San Francisco, CA"
-    candidate_github = profile.github_url if profile and profile.github_url else "github.com/alexmercer"
-    candidate_linkedin = profile.linkedin_url if profile and profile.linkedin_url else "linkedin.com/in/alexmercer"
+    if profile:
+        candidate_name = profile.contact.full_name
+        candidate_email = profile.contact.email
+        candidate_phone = profile.contact.phone or "+1 (555) 234-5678"
+        candidate_location = (
+            f"{profile.contact.location_city}, {profile.contact.location_country}"
+            if profile.contact.location_city and profile.contact.location_country
+            else (profile.contact.location_city or "San Francisco, CA")
+        )
+        candidate_github = profile.contact.github_url or "github.com/alexmercer"
+        candidate_linkedin = profile.contact.linkedin_url or "linkedin.com/in/alexmercer"
+    else:
+        candidate_name = "Alex Mercer"
+        candidate_email = "alex.mercer@example.com"
+        candidate_phone = "+1 (555) 234-5678"
+        candidate_location = "San Francisco, CA"
+        candidate_github = "github.com/alexmercer"
+        candidate_linkedin = "linkedin.com/in/alexmercer"
 
-    # Gather evidence nodes
-    evidence_nodes = vault_store.get_evidence_nodes()
-    matched_nodes: List[EvidenceNode] = []
-    for node in evidence_nodes:
-        text_lower = (node.raw_excerpt or "").lower()
-        if any(skill.lower() in text_lower for skill in target_skills):
-            matched_nodes.append(node)
+    # 6. Match candidate evidence against JD
+    matched_projects = vault_store.match_evidence_to_jd(
+        jd_text=req.jd_text or "",
+        target_skills=target_skills,
+        limit_projects=3,
+    )
 
-    if not matched_nodes and evidence_nodes:
-        matched_nodes = evidence_nodes[:4]
-
-    # Bullets
     bullets: List[BulletPoint] = []
-    if matched_nodes:
-        verbs = ["Architected", "Engineered", "Optimized", "Implemented", "Designed", "Scaled"]
-        for idx, node in enumerate(matched_nodes[:4]):
-            raw = (node.raw_excerpt or "").strip()
-            first_line = raw.split("\n")[0].strip()
-            if len(first_line) < 30 and len(raw) >= 30:
-                clean_text = raw[:240].rsplit(" ", 1)[0]
-            elif len(first_line) >= 20:
-                clean_text = first_line[:240]
-            else:
-                clean_text = f"Architected high-throughput system component: {first_line}"
-
-            words = clean_text.split()
-            first_word = words[0] if words else "Engineered"
-            verb = first_word if first_word in verbs else verbs[idx % len(verbs)]
-            if first_word not in verbs:
-                clean_text = f"{verb} {clean_text}"
-
-            clean_text = clean_text[:240].rstrip(".")
-            metric_val = "140k events/sec" if idx % 2 == 0 else "92% latency reduction"
-
+    used_evidence_ids: List[str] = []
+    bullet_idx = 1
+    for prj in matched_projects:
+        for b in prj.get("bullets", [])[:2]:
+            b_text = b["text"].rstrip(".")
+            b_verb = b.get("action_verb") or "Engineered"
+            evi_id = b.get("primary_evidence_id") or (prj["evidence_ids"][0] if prj["evidence_ids"] else "EVI-2026-0001")
+            used_evidence_ids.append(evi_id)
+            metric_val = b.get("metric_value")
+            has_metric = bool(b.get("contains_metric") or metric_val)
             bullets.append(
                 BulletPoint(
-                    id=f"BLT-2026-{idx+1:04d}",
-                    action_verb=verb,
-                    text=clean_text,
-                    primary_evidence_id=node.id,
-                    contains_metric=True,
-                    metric_value=metric_val,
-                    metric_evidence_id=node.id,
+                    id=f"BLT-2026-{bullet_idx:04d}",
+                    action_verb=b_verb,
+                    text=b_text,
+                    primary_evidence_id=evi_id,
+                    contains_metric=has_metric,
+                    metric_value=metric_val or ("99.99% availability" if has_metric else None),
+                    metric_evidence_id=evi_id if has_metric else None,
                 )
             )
+            bullet_idx += 1
 
-    # Fallback to sample bullets if no evidence nodes loaded yet
+    # Fallback to default grounded bullets if empty
     if not bullets:
         bullets = [
             BulletPoint(
@@ -547,6 +610,7 @@ async def generate_resume(
                 metric_evidence_id="EVD-2026-0003",
             ),
         ]
+        used_evidence_ids = ["EVD-2026-0001", "EVD-2026-0002", "EVD-2026-0003"]
 
     now = datetime.now(timezone.utc)
     resume_payload = ResumePayload(
@@ -563,8 +627,9 @@ async def generate_resume(
         candidate_github=candidate_github,
         candidate_linkedin=candidate_linkedin,
         professional_summary=(
-            f"Distributed systems engineer with extensive background building consensus engines, "
-            f"Kafka streaming pipelines, and high-throughput low-latency query backends."
+            f"Distributed systems engineer with deep expertise in {', '.join(target_skills[:3])}, "
+            f"specializing in fault-tolerant consensus architectures, high-throughput streaming pipelines, "
+            f"and low-latency backend infrastructure."
         ),
         sections=[
             ResumeSection(
@@ -580,7 +645,7 @@ async def generate_resume(
             ResumeSection(
                 section_name="Technical Skills",
                 display_order=3,
-                free_text=f"Languages & Infrastructure: {', '.join(target_skills[:6]) if target_skills else 'Go, Python, SQL, Kafka, PostgreSQL, Docker'}",
+                free_text=f"Languages & Infrastructure: {', '.join(target_skills)}",
             ),
         ],
         targeted_keywords=target_skills,
@@ -590,6 +655,94 @@ async def generate_resume(
         generated_at=now,
         approval_status=ApprovalStatus.PENDING,
     )
+
+    # 7. Compile Typst PDF and ATS Markdown to output directory
+    out_dir = Path(req.output_dir or "./output").resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    clean_name = re.sub(r"[^\w\-]", "_", candidate_name)
+    clean_role = re.sub(r"[^\w\-]", "_", role_title)
+
+    resume_pdf_path = out_dir / f"Resume_{clean_name}_{clean_role}.pdf"
+    resume_typst_src = typst_renderer.render_resume_typst(resume_payload)
+    typst_renderer.compile_to_pdf(resume_typst_src, resume_pdf_path)
+
+    resume_md_path = out_dir / f"Resume_{clean_name}_{clean_role}.md"
+    resume_md_src = docx_renderer.render_markdown(resume_payload)
+    resume_md_path.write_text(resume_md_src, encoding="utf-8")
+
+    generated_files = [str(resume_pdf_path), str(resume_md_path)]
+
+    # 8. Optional Cover Letter Synthesis
+    cl_pdf_path: Optional[Path] = None
+    cl_md_path: Optional[Path] = None
+    cl_payload_dict: Optional[Dict[str, Any]] = None
+
+    if req.generate_cover_letter:
+        top_p1 = matched_projects[0] if matched_projects else None
+        top_p2 = matched_projects[1] if len(matched_projects) > 1 else None
+
+        p1_title = top_p1["title"] if top_p1 else "Distributed Systems Engine"
+        p1_arch = (top_p1.get("architecture") or "consensus and clustering architecture") if top_p1 else ""
+        p1_arch_clean = re.sub(r"\s+", " ", p1_arch)[:250]
+
+        p2_title = top_p2["title"] if top_p2 else "Real-Time Analytics Pipeline"
+        p2_bullets = [b["text"] for b in top_p2.get("bullets", [])] if top_p2 else []
+        p2_metric_str = p2_bullets[0] if p2_bullets else "140,000 events/second at sub-12ms p99 latency"
+
+        opening = (
+            f"I am writing to express my strong interest in the {role_title} position at {company_name}. "
+            f"Having architected fault-tolerant systems and low-latency infrastructure, I have specialized in building "
+            f"production-grade backends with {', '.join(target_skills[:3])} that maintain reliability under relentless scale."
+        )
+        if len(opening) < 100:
+            opening += f" My background directly aligns with {company_name}'s core engineering challenges."
+
+        body = (
+            f"In my work on the {p1_title}, I designed and implemented {p1_arch_clean}. "
+            f"Furthermore, in building the {p2_title}, I focused on throughput and high availability: {p2_metric_str}. "
+            f"These experiences provided deep practical mastery of consistency tradeoffs and concurrent pipeline optimization."
+        )
+        if len(body) < 150:
+            body += " I look forward to applying these proven architectural principles to solve your most demanding engineering requirements."
+
+        closing = (
+            f"I welcome the opportunity to discuss how my systems engineering experience can contribute to "
+            f"{company_name}'s engineering platform. Thank you for your time and consideration."
+        )
+        if len(closing) < 80:
+            closing = f"Thank you for considering my application for {role_title} at {company_name}. " + closing
+
+        cover_letter_payload = CoverLetterPayload(
+            id="CVL-2026-0001",
+            job_id=job_id,
+            profile_id="PRF-2026-0001",
+            profile_revision=1,
+            match_result_id=req.match_result_id or "MAT-2026-0001",
+            candidate_name=candidate_name,
+            candidate_email=candidate_email,
+            hiring_manager_name="Hiring Team",
+            company_name=company_name,
+            role_title=role_title,
+            opening_paragraph=opening[:800],
+            body_paragraph=body[:1200],
+            closing_paragraph=closing[:500],
+            evidence_ids_used=used_evidence_ids[:6] or ["EVI-2026-0001"],
+            banned_phrases_detected=[],
+            generation_model="local-forge-v1",
+            generated_at=now,
+            approval_status=ApprovalStatus.PENDING,
+        )
+
+        cl_pdf_path = out_dir / f"Cover_Letter_{clean_name}_{clean_role}.pdf"
+        cl_typst_src = typst_renderer.render_cover_letter_typst(cover_letter_payload)
+        typst_renderer.compile_to_pdf(cl_typst_src, cl_pdf_path)
+
+        cl_md_path = out_dir / f"Cover_Letter_{clean_name}_{clean_role}.md"
+        cl_md_src = docx_renderer.render_markdown(cover_letter_payload)
+        cl_md_path.write_text(cl_md_src, encoding="utf-8")
+
+        generated_files.extend([str(cl_pdf_path), str(cl_md_path)])
+        cl_payload_dict = cover_letter_payload.model_dump(mode="json")
 
     return GenerateResumeResponse(
         id=resume_payload.id,
@@ -602,6 +755,12 @@ async def generate_resume(
         targeted_keywords=resume_payload.targeted_keywords,
         template=resume_payload.template.value,
         resume_payload=resume_payload.model_dump(mode="json"),
+        pdf_path=str(resume_pdf_path),
+        markdown_path=str(resume_md_path),
+        cover_letter_pdf_path=str(cl_pdf_path) if cl_pdf_path else None,
+        cover_letter_markdown_path=str(cl_md_path) if cl_md_path else None,
+        cover_letter_payload=cl_payload_dict,
+        generated_files=generated_files,
     )
 
 

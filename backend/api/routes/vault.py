@@ -124,7 +124,11 @@ async def sync_vault(
         else (str(store.about_me_path) if store.about_me_path else str(settings.about_me_path))
     )
 
-    if store.projects_dir is None:
+    p_path = Path(p_dir).resolve() if p_dir else None
+    current_p_path = Path(store.projects_dir).resolve() if store.projects_dir else None
+
+    # If vault is not initialized or user provided a new/different directory path, do load_all
+    if store.projects_dir is None or (p_path and current_p_path and p_path != current_p_path):
         return store.load_all(projects_dir=p_dir, about_me_path=about_path)
 
     return store.sync()
