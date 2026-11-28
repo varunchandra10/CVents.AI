@@ -1305,11 +1305,42 @@ class MarkdownProjectStore:
 
             scored_projects.append((score, prj, matched_techs))
 
-        # Sort descending by score
-        scored_projects.sort(key=lambda x: x[0], reverse=True)
+        # Greedy Marginal Selection (Spec Step 5.3):
+        # Avoid picking redundant projects with identical stacks; maximize unique JD skill coverage.
+        selected_candidates: List[Tuple[float, ParsedProject, List[str]]] = []
+        covered_skills: set[str] = set()
+        pool = [p for p in scored_projects if p[0] > 0.0]  # Only projects with positive relevance
+
+        if not pool and scored_projects:
+            # Fallback if no project had technical matches: pick highest overall
+            pool = scored_projects[:1]
+
+        max_base_score = max((p[0] for p in pool), default=1.0)
+        max_base_score = max(max_base_score, 1.0)
+
+        while pool and len(selected_candidates) < limit_projects:
+            best_idx = 0
+            best_combined_score = -1.0
+
+            for i, (base_score, prj, matched_techs) in enumerate(pool):
+                norm_base = base_score / max_base_score
+                # Calculate marginal coverage: new skills not yet covered by already selected projects
+                new_skills = [s for s in matched_techs if s.lower() not in covered_skills]
+                marginal_ratio = len(new_skills) / max(len(known_keywords), 1) if known_keywords else (len(new_skills) / max(len(matched_techs), 1))
+
+                # Combined ranking: 50% base strength + 50% new skill marginal coverage
+                combined = (0.50 * norm_base) + (0.50 * marginal_ratio)
+                if combined > best_combined_score:
+                    best_combined_score = combined
+                    best_idx = i
+
+            chosen = pool.pop(best_idx)
+            selected_candidates.append(chosen)
+            for s in chosen[2]:
+                covered_skills.add(s.lower())
 
         matched_output: List[Dict[str, Any]] = []
-        for score, prj, matched_techs in scored_projects[:limit_projects]:
+        for score, prj, matched_techs in selected_candidates:
             # Sort bullets to highlight those with metrics and matching technologies
             sorted_bullets = []
             for b in prj.bullets:

@@ -97,3 +97,5 @@ eval/
 output/
 scratch_check_sky.js
 scratch_inspect_world_sections.js
+
+RESUME_PIPLEINE_SPEC.md

@@ -174,6 +174,17 @@ class GeneratedBulletDraft(BaseModel):
         max_length=60,
         description="The metric string (e.g. '40%', '10k req/s') if contains_metric is True.",
     )
+    priority: int = Field(
+        default=2,
+        ge=1,
+        le=5,
+        description="Priority rank from 1 (essential) to 5 (drop first when fitting page).",
+    )
+    short_text: Optional[str] = Field(
+        default=None,
+        max_length=200,
+        description="Optional concise version for page-fit optimization.",
+    )
 
 
 # ==============================================================================
@@ -263,7 +274,10 @@ class ResumeBulletGenerator:
         project_title: Optional[str] = None,
         tech_stack: Optional[List[str]] = None,
         target_role: Optional[str] = None,
-        target_keywords: Optional[List[str]] = None,
+        seniority: Optional[str] = None,
+        must_have_skills: Optional[List[str]] = None,
+        ats_keyword_phrases: Optional[List[str]] = None,
+        jd_domain: Optional[str] = None,
     ) -> str:
         """Renders the Jinja2 ACR technical bullet prompt with injection defense."""
         safe_excerpt = self.scrubber.guard_and_wrap(
@@ -276,8 +290,11 @@ class ResumeBulletGenerator:
             claim_type=evidence.claim_type.value,
             project_title=project_title or "Engineering Project",
             tech_stack=tech_stack or [],
-            target_role=target_role,
-            target_keywords=target_keywords or [],
+            target_role=target_role or "Software Engineer",
+            seniority=seniority or "Senior",
+            must_have_skills=must_have_skills or [],
+            ats_keyword_phrases=ats_keyword_phrases or [],
+            jd_domain=jd_domain or "Backend",
             evidence_excerpt=safe_excerpt,
         )
 
@@ -287,7 +304,10 @@ class ResumeBulletGenerator:
         project_title: Optional[str] = None,
         tech_stack: Optional[List[str]] = None,
         target_role: Optional[str] = None,
-        target_keywords: Optional[List[str]] = None,
+        seniority: Optional[str] = None,
+        must_have_skills: Optional[List[str]] = None,
+        ats_keyword_phrases: Optional[List[str]] = None,
+        jd_domain: Optional[str] = None,
         strict_fluff_guard: bool = True,
     ) -> BulletPoint:
         """
@@ -299,7 +319,10 @@ class ResumeBulletGenerator:
             project_title=project_title,
             tech_stack=tech_stack,
             target_role=target_role,
-            target_keywords=target_keywords,
+            seniority=seniority,
+            must_have_skills=must_have_skills,
+            ats_keyword_phrases=ats_keyword_phrases,
+            jd_domain=jd_domain,
         )
 
         try:
@@ -356,6 +379,8 @@ class ResumeBulletGenerator:
         metric_evidence_id = evidence.id if contains_metric else None
 
         bullet_id = self._next_bullet_id()
+        priority_val = getattr(draft, "priority", 1 if contains_metric else 2)
+        short_text_val = getattr(draft, "short_text", None) or (sanitized_text[:140] if len(sanitized_text) > 140 else None)
 
         return BulletPoint(
             id=bullet_id,
@@ -365,6 +390,8 @@ class ResumeBulletGenerator:
             contains_metric=contains_metric,
             metric_value=metric_value,
             metric_evidence_id=metric_evidence_id,
+            priority=priority_val,
+            short_text=short_text_val,
             entailment_score=None,
             entailment_passed=False,
             quarantined=False,
@@ -412,6 +439,8 @@ class ResumeBulletGenerator:
             full_bullet_text=full_text,
             contains_metric=contains_metric,
             metric_value=metric_val,
+            priority=1 if contains_metric else 2,
+            short_text=full_text[:140] if len(full_text) > 140 else None,
         )
 
     async def draft_bullets_for_evidence(
@@ -420,7 +449,10 @@ class ResumeBulletGenerator:
         project_title: Optional[str] = None,
         tech_stack: Optional[List[str]] = None,
         target_role: Optional[str] = None,
-        target_keywords: Optional[List[str]] = None,
+        seniority: Optional[str] = None,
+        must_have_skills: Optional[List[str]] = None,
+        ats_keyword_phrases: Optional[List[str]] = None,
+        jd_domain: Optional[str] = None,
         strict_fluff_guard: bool = True,
     ) -> List[BulletPoint]:
         """Generates multiple ACR bullets for an ordered sequence of EvidenceNodes."""
@@ -431,7 +463,10 @@ class ResumeBulletGenerator:
                 project_title=project_title,
                 tech_stack=tech_stack,
                 target_role=target_role,
-                target_keywords=target_keywords,
+                seniority=seniority,
+                must_have_skills=must_have_skills,
+                ats_keyword_phrases=ats_keyword_phrases,
+                jd_domain=jd_domain,
                 strict_fluff_guard=strict_fluff_guard,
             )
             bullets.append(bullet)
@@ -444,7 +479,10 @@ class ResumeBulletGenerator:
         display_order: int = 1,
         tech_stack: Optional[List[str]] = None,
         target_role: Optional[str] = None,
-        target_keywords: Optional[List[str]] = None,
+        seniority: Optional[str] = None,
+        must_have_skills: Optional[List[str]] = None,
+        ats_keyword_phrases: Optional[List[str]] = None,
+        jd_domain: Optional[str] = None,
     ) -> ResumeSection:
         """
         Creates a complete ResumeSection for a specific technical project,
@@ -460,7 +498,10 @@ class ResumeBulletGenerator:
             project_title=project_name,
             tech_stack=tech_stack,
             target_role=target_role,
-            target_keywords=target_keywords,
+            seniority=seniority,
+            must_have_skills=must_have_skills,
+            ats_keyword_phrases=ats_keyword_phrases,
+            jd_domain=jd_domain,
             strict_fluff_guard=True,
         )
 

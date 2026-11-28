@@ -8,6 +8,7 @@ ATS-optimized single-column PDF documents in under 500ms with 100% text extracta
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import time
@@ -53,15 +54,112 @@ class TypstRenderer:
     def render_resume_typst(self, payload: ResumePayload) -> str:
         """Renders Typst source code for a ResumePayload."""
         template = self.jinja_env.get_template("resume_single_column.typ.j2")
+
+        def _clean_link(url: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+            if not url:
+                return None, None
+            clean_u = url.strip()
+            if clean_u.lower().startswith("orcid "):
+                orcid_id = clean_u[6:].strip()
+                return f"https://orcid.org/{orcid_id}", clean_u
+            if "orcid.org" in clean_u:
+                href = clean_u if clean_u.startswith("http") else f"https://{clean_u}"
+                return href, f"ORCID {clean_u.split('orcid.org/')[-1].strip('/')}"
+            href = clean_u if clean_u.startswith(("http://", "https://")) else f"https://{clean_u}"
+            display = re.sub(r"^https?://", "", clean_u).rstrip("/")
+            return href, display
+
+        def _esc_typst(text: Optional[str]) -> str:
+            if not text:
+                return ""
+            # Escape standalone < that isn't already escaped
+            s = re.sub(r"(?<!\\)<", r"\<", text)
+            # Escape standalone @ inside text (e.g. Hit@3 -> Hit\@3)
+            s = re.sub(r"(?<!\\)@", r"\@", s)
+            return s
+
+        gh_url, gh_display = _clean_link(payload.candidate_github)
+        li_url, li_display = _clean_link(payload.candidate_linkedin)
+        pf_url, pf_display = _clean_link(getattr(payload, "candidate_portfolio", None))
+        or_url, or_display = _clean_link(getattr(payload, "candidate_orcid", None))
+
+        clean_sections = []
+        for sec in payload.sections:
+            clean_entries = []
+            for ent in getattr(sec, "entries", []):
+                ent_href, ent_display = _clean_link(ent.link_url)
+                escaped_bullets = [
+                    type("", (), {"text": _esc_typst(b.text)})() for b in ent.bullets
+                ]
+                clean_entries.append({
+                    "title": _esc_typst(ent.title),
+                    "organization": _esc_typst(ent.organization) if ent.organization else None,
+                    "location": _esc_typst(ent.location) if ent.location else None,
+                    "date_range": _esc_typst(ent.date_range) if ent.date_range else None,
+                    "tech_stack": _esc_typst(ent.tech_stack) if ent.tech_stack else None,
+                    "link_url": ent_href,
+                    "link_text": _esc_typst(ent.link_text or ent_display) if (ent.link_text or ent_display) else None,
+                    "sub_details": _esc_typst(ent.sub_details) if ent.sub_details else None,
+                    "bullets": escaped_bullets,
+                })
+            flat_bullets = [
+                type("", (), {"text": _esc_typst(b.text)})() for b in sec.bullets
+            ]
+
+            free_text_lines = []
+            if sec.free_text:
+                for raw_l in sec.free_text.splitlines():
+                    s_line = raw_l.strip()
+                    if not s_line:
+                        continue
+                    has_bullet = False
+                    s = s_line
+                    if s.startswith(("•", "-", "*")):
+                        has_bullet = True
+                        s = s[1:].strip()
+                    unbolded = re.sub(r"\*\*", "", s).strip()
+                    m = re.match(r"^([^:\*,\.\"\u201c\u201d]{2,45}):\s*(.*)$", unbolded)
+                    if m:
+                        free_text_lines.append({
+                            "has_bullet": has_bullet,
+                            "has_heading": True,
+                            "heading": _esc_typst(m.group(1).strip()),
+                            "body": _esc_typst(m.group(2).strip()),
+                        })
+                    else:
+                        body_text = s if has_bullet else s_line
+                        free_text_lines.append({
+                            "has_bullet": has_bullet,
+                            "has_heading": False,
+                            "heading": None,
+                            "body": _esc_typst(body_text),
+                        })
+
+            clean_sections.append({
+                "section_name": _esc_typst(sec.section_name),
+                "display_order": sec.display_order,
+                "entries": clean_entries,
+                "bullets": flat_bullets,
+                "free_text_lines": free_text_lines,
+                "free_text": _esc_typst(sec.free_text) if sec.free_text else None,
+            })
+
         return template.render(
-            candidate_name=payload.candidate_name,
+            candidate_name=_esc_typst(payload.candidate_name),
+            candidate_role_subtitle=_esc_typst(getattr(payload, "candidate_role_subtitle", None)),
             candidate_email=payload.candidate_email,
             candidate_phone=payload.candidate_phone,
-            candidate_location=payload.candidate_location,
-            candidate_github=payload.candidate_github,
-            candidate_linkedin=payload.candidate_linkedin,
-            professional_summary=payload.professional_summary,
-            sections=payload.sections,
+            candidate_location=_esc_typst(payload.candidate_location),
+            github_url=gh_url,
+            github_display=_esc_typst(gh_display) if gh_display else None,
+            linkedin_url=li_url,
+            linkedin_display=_esc_typst(li_display) if li_display else None,
+            portfolio_url=pf_url,
+            portfolio_display=_esc_typst(pf_display) if pf_display else None,
+            orcid_url=or_url,
+            orcid_display=_esc_typst(or_display) if or_display else None,
+            professional_summary=_esc_typst(payload.professional_summary) if payload.professional_summary else None,
+            sections=clean_sections,
         )
 
     def render_cover_letter_typst(self, payload: CoverLetterPayload) -> str:

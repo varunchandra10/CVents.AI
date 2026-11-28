@@ -7,10 +7,13 @@ that would otherwise confuse or break applicant tracking systems.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
-from typing import Optional, Union
+from typing import Optional, Tuple, Union
 import docx
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls
 from docx.shared import Inches, Pt, RGBColor
 import jinja2
 
@@ -20,6 +23,65 @@ from backend.schemas.generation import CoverLetterPayload, ResumePayload
 logger = get_logger("cvents.generation.docx_renderer")
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+
+
+def clean_link_info(raw: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+    if not raw:
+        return None, None
+    clean_u = raw.strip()
+    if clean_u.lower().startswith("orcid "):
+        orcid_id = clean_u[6:].strip()
+        return f"https://orcid.org/{orcid_id}", clean_u
+    if "orcid.org" in clean_u:
+        href = clean_u if clean_u.startswith("http") else f"https://{clean_u}"
+        return href, f"ORCID {clean_u.split('orcid.org/')[-1].strip('/')}"
+    href = clean_u if clean_u.startswith(("http://", "https://")) else f"https://{clean_u}"
+    display = re.sub(r"^https?://", "", clean_u).rstrip("/")
+    return href, display
+
+
+def parse_category_line(line: str) -> dict:
+    """Extracts boldable category heading, bullet flag, and body from a skill/free-text line."""
+    raw = line.strip()
+    if not raw:
+        return {"empty": True}
+    has_bullet = False
+    s = raw
+    if s.startswith(("•", "-", "*")):
+        has_bullet = True
+        s = s[1:].strip()
+    unbolded = re.sub(r"\*\*", "", s).strip()
+    # Heading: 2 to 45 chars, no colons, commas, periods, or quotes
+    m = re.match(r"^([^:\*,\.\"\u201c\u201d]{2,45}):\s*(.*)$", unbolded)
+    if m:
+        return {
+            "empty": False,
+            "has_bullet": has_bullet,
+            "has_heading": True,
+            "heading": m.group(1).strip(),
+            "body": m.group(2).strip(),
+        }
+    body = s if has_bullet else raw
+    return {
+        "empty": False,
+        "has_bullet": has_bullet,
+        "has_heading": False,
+        "heading": None,
+        "body": body,
+    }
+
+
+def add_hyperlink(paragraph, url: str, text: str, color_hex="1D4ED8", underline=True):
+    """Adds a clickable hyperlink run to a python-docx paragraph."""
+    part = paragraph.part
+    r_id = part.relate_to(url, docx.opc.constants.RELATIONSHIP_TYPE.HYPERLINK, is_external=True)
+    hyperlink = parse_xml(f'<w:hyperlink {nsdecls("w", "r")} r:id="{r_id}" w:history="1"/>')
+    new_run = parse_xml(
+        f'<w:r {nsdecls("w")}><w:rPr><w:color w:val="{color_hex}"/>'
+        f'{"<w:u w:val=\'single\'/>" if underline else ""}</w:rPr><w:t>{text}</w:t></w:r>'
+    )
+    hyperlink.append(new_run)
+    paragraph._p.append(hyperlink)
 
 
 class DocxRenderer:
@@ -38,19 +100,87 @@ class DocxRenderer:
     def render_markdown(
         self, payload: Union[ResumePayload, CoverLetterPayload]
     ) -> str:
-        """Exports clean, standard Markdown format."""
+        """Exports clean, standard Markdown format matching the elite resume structure."""
         if isinstance(payload, ResumePayload):
-            template = self.jinja_env.get_template("resume_markdown.j2")
-            return template.render(
-                candidate_name=payload.candidate_name,
-                candidate_email=payload.candidate_email,
-                candidate_phone=payload.candidate_phone,
-                candidate_location=payload.candidate_location,
-                candidate_github=payload.candidate_github,
-                candidate_linkedin=payload.candidate_linkedin,
-                professional_summary=payload.professional_summary,
-                sections=payload.sections,
-            )
+            lines = [f"# {payload.candidate_name}"]
+            subtitle = getattr(payload, "candidate_role_subtitle", None)
+            if subtitle:
+                lines.append(f"**{subtitle}**  ")
+
+            contact_parts = []
+            if payload.candidate_location:
+                contact_parts.append(payload.candidate_location)
+            if payload.candidate_phone:
+                contact_parts.append(payload.candidate_phone)
+            if payload.candidate_email:
+                contact_parts.append(payload.candidate_email)
+            if contact_parts:
+                lines.append(" | ".join(contact_parts) + "  ")
+
+            link_parts = []
+            for field in [
+                payload.candidate_github,
+                payload.candidate_linkedin,
+                getattr(payload, "candidate_portfolio", None),
+                getattr(payload, "candidate_orcid", None),
+            ]:
+                u, d = clean_link_info(field)
+                if u and d:
+                    link_parts.append(f"[{d}]({u})")
+            if link_parts:
+                lines.append(" | ".join(link_parts) + "\n")
+
+            if payload.professional_summary:
+                lines.append("## Summary\n" + payload.professional_summary + "\n")
+
+            for sec in payload.sections:
+                lines.append(f"## {sec.section_name.upper()}\n")
+                if getattr(sec, "entries", None):
+                    for entry in sec.entries:
+                        header_parts = [f"**{entry.title}**"]
+                        if entry.organization:
+                            header_parts.append(entry.organization)
+                        if entry.tech_stack:
+                            header_parts.append(entry.tech_stack)
+                        if entry.link_url:
+                            disp = entry.link_text or re.sub(r"^https?://", "", entry.link_url).rstrip("/")
+                            header_parts.append(f"[{disp}]({entry.link_url})")
+                        header_line = " | ".join(header_parts)
+                        if entry.date_range:
+                            header_line += f"\t*{entry.date_range}*"
+                        lines.append(header_line)
+                        if entry.sub_details:
+                            lines.append(f"*{entry.sub_details}*")
+                        for b in entry.bullets:
+                            lines.append(f"- {b.text}")
+                        lines.append("")
+                if sec.free_text:
+                    for raw_l in sec.free_text.splitlines():
+                        s_line = raw_l.strip()
+                        if not s_line:
+                            continue
+                        sub_m = re.match(r"^([A-Za-z0-9&/\-,\s]{2,45}):$", s_line)
+                        if sub_m:
+                            lines.append(f"\n### {sub_m.group(1).strip()}\n")
+                            continue
+                        is_bullet = bool(re.match(r"^[•\-\*]", s_line))
+                        content = re.sub(r"^[•\-\*]\s*", "", s_line).strip()
+                        unbolded = re.sub(r"\*\*", "", content).strip()
+                        cat_m = re.match(r"^([^:\*,\.\"\u201c\u201d]{2,45}):\s*(.*)$", unbolded)
+                        if cat_m:
+                            prefix = "- " if is_bullet else ""
+                            lines.append(f"{prefix}**{cat_m.group(1).strip()}:** {cat_m.group(2).strip()}")
+                        elif is_bullet:
+                            lines.append(f"- {unbolded}")
+                        else:
+                            lines.append(s_line)
+                    lines.append("")
+                if sec.bullets and not getattr(sec, "entries", None):
+                    for b in sec.bullets:
+                        lines.append(f"- {b.text}")
+                    lines.append("")
+
+            return "\n".join(lines).strip()
         else:
             # Cover Letter Markdown
             lines = [
@@ -72,8 +202,6 @@ class DocxRenderer:
     ) -> str:
         """Exports pure ASCII / UTF-8 plain text with zero formatting artifacts."""
         md = self.render_markdown(payload)
-        # Strip simple markdown hashes and links for pure text
-        import re
         plain = re.sub(r"^#+\s*", "", md, flags=re.MULTILINE)
         plain = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", plain)
         plain = re.sub(r"\*\*([^\*]+)\*\*", r"\1", plain)
@@ -86,70 +214,220 @@ class DocxRenderer:
     ) -> Path:
         """
         Creates an ATS-friendly single-column Word document (.docx).
-        Uses standard paragraph styles and avoids nested tables.
+        Uses right-aligned tab stops for timelines and embedded hyperlinks.
         """
         output_docx_path.parent.mkdir(parents=True, exist_ok=True)
         doc = docx.Document()
 
-        # Set 0.75-inch margins for clean ATS spacing
+        # Set 0.5-inch margins for clean ATS spacing
         sections = doc.sections
         for s in sections:
-            s.top_margin = Inches(0.75)
-            s.bottom_margin = Inches(0.75)
-            s.left_margin = Inches(0.75)
-            s.right_margin = Inches(0.75)
+            s.top_margin = Inches(0.5)
+            s.bottom_margin = Inches(0.5)
+            s.left_margin = Inches(0.5)
+            s.right_margin = Inches(0.5)
 
         # Candidate Name
         p_name = doc.add_paragraph()
         p_name.alignment = WD_ALIGN_PARAGRAPH.CENTER
         run_name = p_name.add_run(payload.candidate_name)
         run_name.bold = True
-        run_name.font.size = Pt(18)
+        run_name.font.size = Pt(17)
         run_name.font.color.rgb = RGBColor(17, 24, 39)
+        p_name.paragraph_format.space_after = Pt(2)
 
-        # Contact Info Line
-        p_contact = doc.add_paragraph()
-        p_contact.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        contact_parts = [payload.candidate_email]
-        if payload.candidate_phone:
-            contact_parts.append(payload.candidate_phone)
+        # Role Subtitle (if available)
+        role_subtitle = getattr(payload, "candidate_role_subtitle", None)
+        if role_subtitle:
+            p_sub = doc.add_paragraph()
+            p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            run_sub = p_sub.add_run(role_subtitle)
+            run_sub.bold = True
+            run_sub.font.size = Pt(9.5)
+            run_sub.font.color.rgb = RGBColor(55, 65, 81)
+            p_sub.paragraph_format.space_after = Pt(2)
+
+        # Contact Info Line (Location | Phone | Email)
+        contact_parts = []
         if payload.candidate_location:
             contact_parts.append(payload.candidate_location)
-        if payload.candidate_github:
-            contact_parts.append(payload.candidate_github)
-        if payload.candidate_linkedin:
-            contact_parts.append(payload.candidate_linkedin)
+        if payload.candidate_phone:
+            contact_parts.append(payload.candidate_phone)
+        if payload.candidate_email:
+            contact_parts.append(payload.candidate_email)
 
-        run_contact = p_contact.add_run(" | ".join(contact_parts))
-        run_contact.font.size = Pt(9.5)
-        run_contact.font.color.rgb = RGBColor(75, 85, 99)
+        if contact_parts:
+            p_contact = doc.add_paragraph()
+            p_contact.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            run_contact = p_contact.add_run(" | ".join(contact_parts))
+            run_contact.font.size = Pt(9)
+            run_contact.font.color.rgb = RGBColor(31, 41, 55)
+            p_contact.paragraph_format.space_after = Pt(2)
+
+        # Embedded Clickable Links Line
+        link_items = []
+        for field in [
+            payload.candidate_github,
+            payload.candidate_linkedin,
+            getattr(payload, "candidate_portfolio", None),
+            getattr(payload, "candidate_orcid", None),
+        ]:
+            u, d = clean_link_info(field)
+            if u and d:
+                link_items.append((u, d))
+
+        if link_items:
+            p_links = doc.add_paragraph()
+            p_links.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            for idx, (url, disp) in enumerate(link_items):
+                if idx > 0:
+                    r_pipe = p_links.add_run(" | ")
+                    r_pipe.font.size = Pt(8.8)
+                    r_pipe.font.color.rgb = RGBColor(107, 114, 128)
+                add_hyperlink(p_links, url, disp, color_hex="1D4ED8", underline=True)
+            p_links.paragraph_format.space_after = Pt(5)
 
         # Professional Summary
         if payload.professional_summary:
             h = doc.add_heading(level=1)
-            r_h = h.add_run("PROFESSIONAL SUMMARY")
+            r_h = h.add_run("SUMMARY")
             r_h.bold = True
-            r_h.font.size = Pt(12)
-            r_h.font.color.rgb = RGBColor(31, 41, 55)
+            r_h.font.size = Pt(11)
+            r_h.font.color.rgb = RGBColor(17, 24, 39)
+            h.paragraph_format.space_before = Pt(6)
+            h.paragraph_format.space_after = Pt(2)
 
             p_sum = doc.add_paragraph(payload.professional_summary)
-            p_sum.paragraph_format.space_after = Pt(6)
+            p_sum.paragraph_format.space_after = Pt(4)
+            p_sum.paragraph_format.line_spacing = 1.15
+            for r in p_sum.runs:
+                r.font.size = Pt(9)
+                r.font.color.rgb = RGBColor(55, 65, 81)
 
         # Sections
         for sec in payload.sections:
             h = doc.add_heading(level=1)
             r_h = h.add_run(sec.section_name.upper())
             r_h.bold = True
-            r_h.font.size = Pt(12)
-            r_h.font.color.rgb = RGBColor(31, 41, 55)
+            r_h.font.size = Pt(11)
+            r_h.font.color.rgb = RGBColor(17, 24, 39)
+            h.paragraph_format.space_before = Pt(7)
+            h.paragraph_format.space_after = Pt(2)
+
+            # Entries (Structured layout with right-aligned dates)
+            if getattr(sec, "entries", None):
+                for entry in sec.entries:
+                    p_entry = doc.add_paragraph()
+                    # 8.5" paper - 1.0" margins = 7.5" right tab stop
+                    p_entry.paragraph_format.tab_stops.add_tab_stop(Inches(7.5), WD_TAB_ALIGNMENT.RIGHT)
+                    p_entry.paragraph_format.space_before = Pt(3)
+                    p_entry.paragraph_format.space_after = Pt(1)
+                    p_entry.paragraph_format.line_spacing = 1.15
+
+                    r_t = p_entry.add_run(entry.title)
+                    r_t.bold = True
+                    r_t.font.size = Pt(9.5)
+                    r_t.font.color.rgb = RGBColor(17, 24, 39)
+
+                    if entry.organization:
+                        r_org = p_entry.add_run(f" | {entry.organization}")
+                        r_org.font.size = Pt(9.5)
+                    if entry.tech_stack:
+                        r_tech = p_entry.add_run(f" | {entry.tech_stack}")
+                        r_tech.font.size = Pt(9)
+                        r_tech.font.color.rgb = RGBColor(55, 65, 81)
+                    if entry.link_url:
+                        p_entry.add_run(" | ")
+                        disp_link = entry.link_text or re.sub(r"^https?://", "", entry.link_url).rstrip("/")
+                        add_hyperlink(p_entry, entry.link_url, disp_link, color_hex="1D4ED8", underline=True)
+
+                    if entry.date_range:
+                        r_date = p_entry.add_run(f"\t{entry.date_range}")
+                        r_date.bold = True
+                        r_date.font.size = Pt(9)
+                        r_date.font.color.rgb = RGBColor(31, 41, 55)
+
+                    if entry.sub_details:
+                        p_sub = doc.add_paragraph(entry.sub_details)
+                        p_sub.paragraph_format.space_before = Pt(0)
+                        p_sub.paragraph_format.space_after = Pt(2)
+                        p_sub.paragraph_format.line_spacing = 1.15
+                        for r in p_sub.runs:
+                            r.font.size = Pt(8.8)
+                            r.font.italic = True
+                            r.font.color.rgb = RGBColor(75, 85, 99)
+
+                    for bullet in entry.bullets:
+                        p_bullet = doc.add_paragraph(bullet.text, style="List Bullet")
+                        p_bullet.paragraph_format.space_before = Pt(0)
+                        p_bullet.paragraph_format.space_after = Pt(2)
+                        p_bullet.paragraph_format.line_spacing = 1.15
+                        for r in p_bullet.runs:
+                            r.font.size = Pt(9)
+                            r.font.color.rgb = RGBColor(55, 65, 81)
 
             if sec.free_text:
-                p_free = doc.add_paragraph(sec.free_text)
-                p_free.paragraph_format.space_after = Pt(4)
+                for raw_l in sec.free_text.splitlines():
+                    s_line = raw_l.strip()
+                    if not s_line:
+                        continue
 
-            for bullet in sec.bullets:
-                p_bullet = doc.add_paragraph(bullet.text, style="List Bullet")
-                p_bullet.paragraph_format.space_after = Pt(3)
+                    sub_m = re.match(r"^([A-Za-z0-9&/\-,\s]{2,45}):$", s_line)
+                    if sub_m:
+                        p_subhead = doc.add_paragraph()
+                        p_subhead.paragraph_format.space_before = Pt(4)
+                        p_subhead.paragraph_format.space_after = Pt(1)
+                        p_subhead.paragraph_format.line_spacing = 1.15
+                        r_sh = p_subhead.add_run(sub_m.group(1).strip() + ":")
+                        r_sh.bold = True
+                        r_sh.font.size = Pt(9.5)
+                        r_sh.font.color.rgb = RGBColor(17, 24, 39)
+                        continue
+
+                    p_line = doc.add_paragraph()
+                    p_line.paragraph_format.space_before = Pt(0)
+                    p_line.paragraph_format.space_after = Pt(2.5)
+                    p_line.paragraph_format.line_spacing = 1.15
+
+                    is_bullet = bool(re.match(r"^[•\-\*]", s_line))
+                    content = re.sub(r"^[•\-\*]\s*", "", s_line).strip()
+                    unbolded = re.sub(r"\*\*", "", content).strip()
+                    cat_m = re.match(r"^([^:\*,\.\"\u201c\u201d]{2,45}):\s*(.*)$", unbolded)
+
+                    if cat_m:
+                        bullet_prefix = "• " if is_bullet else ""
+                        r_head = p_line.add_run(f"{bullet_prefix}{cat_m.group(1).strip()}: ")
+                        r_head.bold = True
+                        r_head.font.size = Pt(9)
+                        r_head.font.color.rgb = RGBColor(17, 24, 39)
+
+                        r_body = p_line.add_run(cat_m.group(2).strip())
+                        r_body.bold = False
+                        r_body.font.size = Pt(9)
+                        r_body.font.color.rgb = RGBColor(55, 65, 81)
+                    elif is_bullet:
+                        r_bullet = p_line.add_run("• ")
+                        r_bullet.bold = True
+                        r_bullet.font.size = Pt(9)
+                        r_bullet.font.color.rgb = RGBColor(17, 24, 39)
+
+                        r_body = p_line.add_run(unbolded)
+                        r_body.font.size = Pt(9)
+                        r_body.font.color.rgb = RGBColor(55, 65, 81)
+                    else:
+                        r_body = p_line.add_run(s_line)
+                        r_body.font.size = Pt(9)
+                        r_body.font.color.rgb = RGBColor(55, 65, 81)
+
+            if sec.bullets and not getattr(sec, "entries", None):
+                for bullet in sec.bullets:
+                    p_bullet = doc.add_paragraph(bullet.text, style="List Bullet")
+                    p_bullet.paragraph_format.space_before = Pt(0)
+                    p_bullet.paragraph_format.space_after = Pt(2)
+                    p_bullet.paragraph_format.line_spacing = 1.15
+                    for r in p_bullet.runs:
+                        r.font.size = Pt(9)
+                        r.font.color.rgb = RGBColor(55, 65, 81)
 
         doc.save(str(output_docx_path))
         logger.info("Saved ATS DOCX resume to %s", output_docx_path)

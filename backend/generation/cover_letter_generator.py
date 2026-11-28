@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 import re
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Union
 import jinja2
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,6 +18,7 @@ from backend.core.config import get_settings
 from backend.core.exceptions import GuardrailError
 from backend.core.logging import get_logger
 from backend.generation.anti_ai_linter import AntiAILinter
+from backend.generation.jd_parser import ParsedJD
 from backend.ingestion.injection_scrubber import InjectionScrubber
 from backend.llm.base import LLMProvider
 from backend.llm.ollama_provider import OllamaProvider
@@ -97,12 +98,62 @@ class CoverLetterGenerator:
         self._cvl_counter += 1
         return f"CVL-{year}-{self._cvl_counter:04d}"
 
+    def _extract_job_context(
+        self,
+        job: Union[JobDescription, ParsedJD, Dict[str, Any]],
+        jd_engineering_domain: Optional[str] = None,
+        jd_key_requirements: Optional[List[str]] = None,
+        ats_keyword_phrases: Optional[List[str]] = None,
+        inferred_team_context: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Extracts normalized job metadata from JobDescription, ParsedJD, or dict."""
+        if isinstance(job, dict):
+            company_name = job.get("company_name") or "Company"
+            role_title = job.get("role_title") or "Software Engineer"
+            job_id = job.get("id") or "JOB-2026-0001"
+            domain = jd_engineering_domain or job.get("engineering_domain") or job.get("domain") or "Backend"
+            reqs = jd_key_requirements or job.get("must_have_skills") or job.get("target_requirements") or []
+            ats_phrases = ats_keyword_phrases or job.get("ats_keyword_phrases") or []
+            team_context = inferred_team_context or job.get("inferred_team_context") or ""
+        elif isinstance(job, ParsedJD):
+            company_name = job.company_name or "Company"
+            role_title = job.role_title
+            job_id = "JOB-2026-0001"
+            domain = jd_engineering_domain or job.engineering_domain
+            reqs = jd_key_requirements or job.must_have_skills
+            ats_phrases = ats_keyword_phrases or job.ats_keyword_phrases
+            team_context = inferred_team_context or job.inferred_team_context
+        else:
+            company_name = getattr(job, "company_name", None) or "Company"
+            role_title = getattr(job, "role_title", None) or "Software Engineer"
+            job_id = getattr(job, "id", None) or "JOB-2026-0001"
+            domain = jd_engineering_domain or getattr(job, "domain", None) or "Backend"
+            reqs = jd_key_requirements or []
+            if not reqs and hasattr(job, "mandatory_requirements"):
+                reqs = [r.raw_text for r in getattr(job, "mandatory_requirements", [])]
+            ats_phrases = ats_keyword_phrases or []
+            team_context = inferred_team_context or ""
+
+        return {
+            "company_name": company_name,
+            "role_title": role_title,
+            "job_id": job_id,
+            "domain": domain,
+            "reqs": reqs,
+            "ats_phrases": ats_phrases,
+            "team_context": team_context,
+        }
+
     def _render_prompt(
         self,
-        job: JobDescription,
+        job: Union[JobDescription, ParsedJD, Dict[str, Any]],
         candidate_name: str,
         evidence_items: Sequence[EvidenceNode],
         primary_project_name: Optional[str] = None,
+        jd_engineering_domain: Optional[str] = None,
+        jd_key_requirements: Optional[List[str]] = None,
+        ats_keyword_phrases: Optional[List[str]] = None,
+        inferred_team_context: Optional[str] = None,
     ) -> str:
         """Renders the cover letter Jinja2 template with injection boundaries."""
         safe_evidence = [
@@ -114,20 +165,25 @@ class CoverLetterGenerator:
             for evi in evidence_items
         ]
 
-        all_reqs = []
-        if hasattr(job, "mandatory_requirements"):
-            all_reqs.extend(job.mandatory_requirements)
-        if hasattr(job, "preferred_requirements"):
-            all_reqs.extend(job.preferred_requirements)
-        req_texts = [r.raw_text for r in all_reqs[:8]]
+        ctx = self._extract_job_context(
+            job=job,
+            jd_engineering_domain=jd_engineering_domain,
+            jd_key_requirements=jd_key_requirements,
+            ats_keyword_phrases=ats_keyword_phrases,
+            inferred_team_context=inferred_team_context,
+        )
 
         template = self.jinja_env.get_template("draft_cover_letter.j2")
         return template.render(
-            company_name=job.company_name,
-            role_title=job.role_title,
+            company_name=ctx["company_name"],
+            role_title=ctx["role_title"],
             hiring_manager=None,
-            target_domain=getattr(job, "domain", None),
-            target_requirements=req_texts,
+            jd_engineering_domain=ctx["domain"],
+            target_domain=ctx["domain"],
+            jd_key_requirements=ctx["reqs"][:8],
+            target_requirements=ctx["reqs"][:8],
+            ats_keyword_phrases=ctx["ats_phrases"][:6],
+            inferred_team_context=ctx["team_context"],
             candidate_name=candidate_name,
             primary_project_name=primary_project_name or "Core Engineering Project",
             evidence_items=safe_evidence,
@@ -135,15 +191,19 @@ class CoverLetterGenerator:
 
     async def generate_cover_letter(
         self,
-        job: JobDescription,
+        job: Union[JobDescription, ParsedJD, Dict[str, Any]],
         candidate_name: str,
         candidate_email: str,
         evidence_items: Sequence[EvidenceNode],
-        profile_id: str,
+        profile_id: str = "PRF-2026-0001",
         profile_revision: int = 1,
         match_result_id: Optional[str] = None,
         primary_project_name: Optional[str] = None,
         hiring_manager_name: Optional[str] = None,
+        jd_engineering_domain: Optional[str] = None,
+        jd_key_requirements: Optional[List[str]] = None,
+        ats_keyword_phrases: Optional[List[str]] = None,
+        inferred_team_context: Optional[str] = None,
         strict_anti_ai: bool = True,
     ) -> CoverLetterPayload:
         """
@@ -152,11 +212,23 @@ class CoverLetterGenerator:
         if not evidence_items:
             raise ValueError("Cannot generate cover letter with empty evidence_items.")
 
+        ctx = self._extract_job_context(
+            job=job,
+            jd_engineering_domain=jd_engineering_domain,
+            jd_key_requirements=jd_key_requirements,
+            ats_keyword_phrases=ats_keyword_phrases,
+            inferred_team_context=inferred_team_context,
+        )
+
         prompt = self._render_prompt(
             job=job,
             candidate_name=candidate_name,
             evidence_items=evidence_items,
             primary_project_name=primary_project_name,
+            jd_engineering_domain=jd_engineering_domain,
+            jd_key_requirements=jd_key_requirements,
+            ats_keyword_phrases=ats_keyword_phrases,
+            inferred_team_context=inferred_team_context,
         )
 
         try:
@@ -168,7 +240,7 @@ class CoverLetterGenerator:
         except Exception as exc:
             logger.warning("Cover letter structured generation failed; using fallback synthesis: %s", exc)
             draft = self._generate_fallback_draft(
-                job=job,
+                ctx=ctx,
                 candidate_name=candidate_name,
                 evidence_items=evidence_items,
                 primary_project_name=primary_project_name,
@@ -176,18 +248,22 @@ class CoverLetterGenerator:
 
         # Ensure company and role are mentioned in opening paragraph
         opening = draft.opening_paragraph.strip()
-        if job.company_name.lower() not in opening.lower():
-            opening = f"I am writing to submit my application for the {job.role_title} position at {job.company_name}. " + opening
-        if job.role_title.lower() not in opening.lower():
-            opening = f"Applying for the {job.role_title} role: " + opening
+        comp = ctx["company_name"]
+        role = ctx["role_title"]
+        if comp.lower() not in opening.lower():
+            opening = f"I am writing to submit my application for the {role} position at {comp}. " + opening
+        if role.lower() not in opening.lower():
+            opening = f"Applying for the {role} role: " + opening
 
         # Ensure lengths comply with CoverLetterPayload schema
         # opening_paragraph: min 100, max 800
         if len(opening) < 100:
+            domain_label = ctx["domain"].lower()
+            skills_label = ", ".join(ctx["reqs"][:3]) if ctx["reqs"] else "production software systems"
             opening = (
-                f"I am writing to express my strong interest in the {job.role_title} position at {job.company_name}. "
-                f"With a strong foundation in distributed systems, backend infrastructure, and scalable architecture, "
-                f"I have built production services that align closely with your engineering requirements."
+                f"I am writing to express my strong interest in the {role} position at {comp}. "
+                f"With a background focused on {domain_label} architectures and technical depth in {skills_label}, "
+                f"I have built production services that align closely with your team's engineering mission."
             )
         opening = opening[:800]
 
@@ -206,8 +282,8 @@ class CoverLetterGenerator:
         closing = draft.closing_paragraph.strip()
         if len(closing) < 80:
             closing = (
-                f"I welcome the opportunity to discuss how my technical background and systems engineering experience "
-                f"can contribute to the engineering challenges at {job.company_name}. Thank you for your consideration."
+                f"I welcome the opportunity to discuss how my technical background and engineering experience "
+                f"can contribute to the engineering challenges at {comp}. Thank you for your consideration."
             )
         closing = closing[:500]
 
@@ -233,15 +309,15 @@ class CoverLetterGenerator:
 
         return CoverLetterPayload(
             id=cover_letter_id,
-            job_id=job.id,
+            job_id=ctx["job_id"],
             profile_id=profile_id,
             profile_revision=profile_revision,
-            match_result_id=match_result_id or f"MAT-{job.id[:8]}",
+            match_result_id=match_result_id or f"MAT-{ctx['job_id'][:8]}",
             candidate_name=candidate_name,
             candidate_email=candidate_email,
             hiring_manager_name=hiring_manager_name or "Hiring Manager",
-            company_name=job.company_name,
-            role_title=job.role_title,
+            company_name=comp,
+            role_title=role,
             opening_paragraph=opening,
             body_paragraph=body,
             closing_paragraph=closing,
@@ -253,7 +329,7 @@ class CoverLetterGenerator:
 
     def _generate_fallback_draft(
         self,
-        job: JobDescription,
+        ctx: Dict[str, Any],
         candidate_name: str,
         evidence_items: Sequence[EvidenceNode],
         primary_project_name: Optional[str] = None,
@@ -263,10 +339,15 @@ class CoverLetterGenerator:
         e1 = evidence_items[0].raw_excerpt.rstrip(".") if evidence_items else "Engineered scalable backend systems"
         e2 = evidence_items[1].raw_excerpt.rstrip(".") if len(evidence_items) > 1 else ""
 
+        role = ctx["role_title"]
+        comp = ctx["company_name"]
+        domain = ctx["domain"].lower()
+        skills = ", ".join(ctx["reqs"][:3]) if ctx["reqs"] else "production system engineering"
+
         opening = (
-            f"I am writing to apply for the {job.role_title} role at {job.company_name}. "
-            f"My engineering background focuses on building resilient distributed systems, data processing pipelines, "
-            f"and high-performance backend infrastructure that directly align with your team's technical mission."
+            f"I am writing to apply for the {role} role at {comp}. "
+            f"My engineering background focuses on building {domain} systems with deep experience in {skills}, "
+            f"directly aligning with your team's technical mission."
         )
 
         body_parts = [
@@ -284,7 +365,7 @@ class CoverLetterGenerator:
 
         closing = (
             f"I look forward to discussing how my systems engineering skills and project experience can support "
-            f"the infrastructure goals of {job.company_name}. Thank you for your time and consideration."
+            f"the infrastructure goals of {comp}. Thank you for your time and consideration."
         )
 
         return GeneratedCoverLetterDraft(

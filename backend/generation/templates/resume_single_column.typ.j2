@@ -3,57 +3,113 @@
 
 #set page(
   paper: "us-letter",
-  margin: (x: 1.5cm, top: 1.5cm, bottom: 1.5cm),
+  margin: (x: 1.25cm, top: 1.1cm, bottom: 1.1cm),
 )
 
 #set text(
-  font: ("Liberation Sans", "Arial", "Helvetica"),
-  size: 10pt,
+  font: ("Liberation Sans", "Helvetica Neue", "Arial"),
+  size: 9.2pt,
   fill: rgb("#111827"),
 )
 
-#set par(justify: true, leading: 0.65em)
+#set par(justify: true, leading: 0.52em)
+#set list(spacing: 0.45em, marker: [•])
 
 // Style top-level section headings with full-width rule
 #show heading.where(level: 1): it => block(
-  above: 1.2em,
-  below: 0.6em,
+  above: 0.85em,
+  below: 0.45em,
   stack(
-    spacing: 0.3em,
-    text(weight: "bold", size: 11.5pt, upper(it.body)),
-    line(length: 100%, stroke: 0.6pt + rgb("#9ca3af")),
+    spacing: 0.22em,
+    text(weight: "bold", size: 10.2pt, upper(it.body)),
+    line(length: 100%, stroke: 0.65pt + rgb("#374151")),
   )
 )
 
 // Header
 #align(center)[
-  #text(weight: "bold", size: 18pt)[{{ candidate_name }}] \
-  #v(0.2em)
-  #text(size: 9.5pt, fill: rgb("#4b5563"))[
-    #link("mailto:" + "{{ candidate_email }}")[#text("{{ candidate_email }}")]
-    {% if candidate_phone %} | {{ candidate_phone }}{% endif %}
-    {% if candidate_location %} | {{ candidate_location }}{% endif %}
-    {% if candidate_github %} | #link("{{ candidate_github }}")[GitHub]{% endif %}
-    {% if candidate_linkedin %} | #link("{{ candidate_linkedin }}")[LinkedIn]{% endif %}
+  #text(weight: "bold", size: 16pt)[{{ candidate_name }}] \
+  {% if candidate_role_subtitle %}
+    #v(0.12em)
+    #text(weight: "bold", size: 9pt, fill: rgb("#374151"))[{{ candidate_role_subtitle }}] \
+  {% endif %}
+  #v(0.15em)
+  #text(size: 8.8pt, fill: rgb("#1f2937"))[
+    {% if candidate_location %}{{ candidate_location }}{% endif %}
+    {% if candidate_phone %} | #link("tel:" + "{{ candidate_phone }}")[#text("{{ candidate_phone }}")]{% endif %}
+    {% if candidate_email %} | #link("mailto:" + "{{ candidate_email }}")[#text("{{ candidate_email }}")]{% endif %}
+  ] \
+  #v(0.12em)
+  #text(size: 8.8pt)[
+    {% if github_url %}#link("{{ github_url }}")[#text(fill: rgb("#1d4ed8"))[{{ github_display }}]]{% endif %}
+    {% if linkedin_url %}{% if github_url %} | {% endif %}#link("{{ linkedin_url }}")[#text(fill: rgb("#1d4ed8"))[{{ linkedin_display }}]]{% endif %}
+    {% if portfolio_url %}{% if github_url or linkedin_url %} | {% endif %}#link("{{ portfolio_url }}")[#text(fill: rgb("#1d4ed8"))[{{ portfolio_display }}]]{% endif %}
+    {% if orcid_url %}{% if github_url or linkedin_url or portfolio_url %} | {% endif %}#link("{{ orcid_url }}")[#text(fill: rgb("#1d4ed8"))[{{ orcid_display }}]]{% endif %}
   ]
 ]
 
-#v(0.5em)
+#v(0.35em)
 
 {% if professional_summary %}
-= Professional Summary
-{{ professional_summary }}
+= Summary
+#text(size: 9pt)[{{ professional_summary }}]
 {% endif %}
 
 {% for section in sections %}
 = {{ section.section_name }}
 
-{% if section.free_text %}
-{{ section.free_text }}
+{% if section.entries %}
+{% for entry in section.entries %}
+#grid(
+  columns: (1fr, auto),
+  gutter: 1em,
+  [
+    *{{ entry.title }}*{% if entry.organization %} | {{ entry.organization }}{% endif %}{% if entry.tech_stack %} | #text(fill: rgb("#374151"))[{{ entry.tech_stack }}]{% endif %}{% if entry.link_url %} | #link("{{ entry.link_url }}")[#text(fill: rgb("#1d4ed8"))[{{ entry.link_text or entry.link_url }}]]{% endif %}
+    {% if entry.sub_details %}
+      \ #text(size: 8.6pt, fill: rgb("#374151"))[{{ entry.sub_details }}]
+    {% endif %}
+  ],
+  [
+    {% if entry.date_range %}
+      #align(right)[#text(weight: "bold", size: 8.8pt)[{{ entry.date_range }}]]
+    {% endif %}
+  ]
+)
+#v(0.12em)
+{% for bullet in entry.bullets %}
+- {{ bullet.text }}
+{% endfor %}
+#v(0.3em)
+{% endfor %}
 {% endif %}
 
+{% if section.free_text_lines %}
+{% for line in section.free_text_lines %}
+#block(spacing: 0.30em)[
+  #par(leading: 0.52em)[
+    {% if line.has_bullet and line.has_heading %}
+      #text(weight: "bold")[• {{ line.heading }}:] {{ line.body }}
+    {% elif line.has_heading %}
+      #text(weight: "bold")[{{ line.heading }}:]{% if line.body %} {{ line.body }}{% endif %}
+    {% elif line.has_bullet %}
+      • {{ line.body }}
+    {% else %}
+      {{ line.body }}
+    {% endif %}
+  ]
+]
+{% endfor %}
+#v(0.25em)
+{% elif section.free_text %}
+#par(leading: 0.52em)[{{ section.free_text }}]
+#v(0.25em)
+{% endif %}
+
+{% if section.bullets and not section.entries %}
 {% for bullet in section.bullets %}
 - {{ bullet.text }}
 {% endfor %}
+#v(0.25em)
+{% endif %}
 
 {% endfor %}

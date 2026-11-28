@@ -132,6 +132,17 @@ class BulletPoint(BaseModel):
         description="Set by ValidationOrchestrator post-generation. Must be >= 0.85 to approve.",
     )
     entailment_passed: bool = False
+    priority: int = Field(
+        default=2,
+        ge=1,
+        le=5,
+        description="Drop priority (1=essential, 5=drop first when fitting page).",
+    )
+    short_text: str | None = Field(
+        default=None,
+        max_length=200,
+        description="Optional concise version for page-fit optimization.",
+    )
     quarantined: bool = Field(
         default=False,
         description="True if this bullet was quarantined by the entailment gate. Never shown to user.",
@@ -157,8 +168,27 @@ class BulletPoint(BaseModel):
         return self
 
 
+class ResumeEntry(BaseModel):
+    """
+    A distinct entry within a resume section (e.g., a specific Project, Experience role, or Degree).
+    Allows rendering structured lines with titles, tech stacks, embedded links, and right-aligned dates.
+    """
+
+    model_config = ConfigDict(strict=False)
+
+    title: str = Field(description="Role title, project name, or degree")
+    organization: str | None = Field(default=None, description="Company, institution, or project category")
+    location: str | None = Field(default=None, description="City, State / Country")
+    date_range: str | None = Field(default=None, description="Right-aligned date or timeline (e.g. 'July 2025 - August 2026', '2023 - 2024')")
+    tech_stack: str | None = Field(default=None, description="Technologies string (e.g. 'Python, LangGraph, PyTorch, FastAPI')")
+    link_url: str | None = Field(default=None, description="Clickable URL (e.g. 'https://github.com/developer/project')")
+    link_text: str | None = Field(default=None, description="Clean display text (e.g. 'github.com/developer/project')")
+    sub_details: str | None = Field(default=None, description="Secondary details line (e.g. 'Pondicherry University | CGPA: 8.71 / 10.0')")
+    bullets: list[BulletPoint] = Field(default_factory=list, description="Accomplishment bullets belonging specifically to this entry")
+
+
 class ResumeSection(BaseModel):
-    """A named section of the resume with an ordered list of bullets or free text."""
+    """A named section of the resume with an ordered list of bullets, entries, or free text."""
 
     model_config = ConfigDict(strict=True)
 
@@ -171,11 +201,15 @@ class ResumeSection(BaseModel):
         ge=1,
         description="1-based render order. Lower = appears higher on the page.",
     )
+    entries: list[ResumeEntry] = Field(
+        default_factory=list,
+        description="Structured entries with headers, tech stacks, links, and right-aligned dates.",
+    )
     bullets: list[BulletPoint] = Field(default_factory=list)
     free_text: str | None = Field(
         default=None,
-        max_length=1000,
-        description="For non-bulleted sections like Summary or Objective. Null if section uses bullets.",
+        max_length=4000,
+        description="For non-bulleted sections like Summary, Skills, or Publications. Null if section uses bullets.",
     )
     free_text_evidence_ids: list[str] = Field(
         default_factory=list,
@@ -184,9 +218,9 @@ class ResumeSection(BaseModel):
 
     @model_validator(mode="after")
     def section_has_content(self) -> "ResumeSection":
-        if not self.bullets and self.free_text is None:
+        if not self.bullets and self.free_text is None and not self.entries:
             raise ValueError(
-                f"Section '{self.section_name}' has neither bullets nor free_text. "
+                f"Section '{self.section_name}' has neither bullets, free_text, nor entries. "
                 "Every section must contain content."
             )
         return self
@@ -219,9 +253,11 @@ class ResumePayload(BaseModel):
     candidate_linkedin: str | None = Field(default=None, max_length=500)
     candidate_github: str | None = Field(default=None, max_length=500)
     candidate_portfolio: str | None = Field(default=None, max_length=500)
+    candidate_orcid: str | None = Field(default=None, max_length=100)
+    candidate_role_subtitle: str | None = Field(default=None, max_length=250)
     professional_summary: str | None = Field(
         default=None,
-        max_length=400,
+        max_length=600,
         description="2–3 sentence summary. Must pass NLI entailment gate.",
     )
     summary_evidence_ids: list[str] = Field(default_factory=list)

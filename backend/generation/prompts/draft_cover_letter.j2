@@ -7,30 +7,48 @@ STRICT WRITING RULES:
 1. ABSOLUTE EVIDENCE GROUNDING:
    - Every technical project, architecture, metric, and tool mentioned MUST be strictly drawn from the candidate's verified evidence below.
    - Do NOT fabricate experiences, skills, metrics, or previous roles.
-2. CONCRETE ENGINEERING FOCUS:
-   - Focus on actual system realities: concurrency, throughput, latency, database schemas, reliability, cache consistency, network protocols, API design.
+   - If the candidate's evidence does not contain a specific tool, do NOT claim they built production systems with it.
+
+2. CONCRETE ENGINEERING FOCUS ({{ jd_engineering_domain | default(target_domain | default("Backend")) }}):
+{% set domain = jd_engineering_domain | default(target_domain | default("Backend")) %}
+{% if domain == "Infrastructure / DevOps" %}
+   - Focus on actual system realities: cluster orchestration, CI/CD pipeline reliability, infrastructure as code, container runtimes, SLO/SLA management, automated failover, and observability.
+{% elif domain == "ML / AI Platform" %}
+   - Focus on actual system realities: model serving latency, embedding retrieval pipelines, vector store indexing, distributed training/fine-tuning, agentic workflows, and inference caching.
+{% elif domain == "Data Engineering" %}
+   - Focus on actual system realities: stream processing, batch ETL workflows, schema evolution, partition schemes, consumer group lag, checkpointing, and analytical query performance.
+{% elif domain == "Frontend" or domain == "Full-Stack" %}
+   - Focus on actual system realities: reactive state management, asynchronous data fetching, bundle optimization, component lifecycle, rendering performance, and clean API contracts.
+{% else %}
+   - Focus on actual system realities: concurrency models, throughput, p99 latency curves, database schemas, cache invalidation, network protocols, consensus algorithms, and fault tolerance.
+{% endif %}
+
 3. BAN ON AI CLICHÉS & EMOTIONAL FLUFF:
-   - NEVER use: "I am thrilled to apply", "I am passionate about", "Results-driven professional", "Spearheaded", "Synergy", "Testament to", "Pivotal role", "In today's fast-paced world", "Hit the ground running", "Delve", "Leverage".
-   - Replace enthusiasm with technical substance: show interest by analyzing the company's engineering challenge and explaining how the candidate's previous architecture directly addresses it.
+   - NEVER use: "I am thrilled to apply", "I am passionate about", "Results-driven professional", "Spearheaded", "Synergy", "Testament to", "Pivotal role", "In today's fast-paced world", "Hit the ground running", "Delve", "Leverage", "Beacon", "Transformative".
+   - Replace enthusiasm with technical substance: analyze the company's engineering challenge ({{ inferred_team_context | default("building high-reliability platforms") }}) and explain how the candidate's previous architecture directly addresses it.
+
 4. STRUCTURE:
-   - Paragraph 1 (Opening): State the target role ({{ role_title }}) and company ({{ company_name }}). Immediately hook the reader with the candidate's engineering specialization and core technical strength.
+   - Paragraph 1 (Opening): State the target role ({{ role_title }}) and company ({{ company_name }}). Immediately hook the reader with the candidate's engineering specialization in {{ domain }} and verified alignment with {{ (jd_key_requirements or target_requirements or [])[:3] | join(", ") }}.
    - Paragraph 2 (Deep-Dive Body): Deep dive into the primary verified project ({{ primary_project_name }}), detailing the specific architecture built, engineering decisions made, tradeoffs balanced, and measurable outcomes.
-   - Paragraph 3 (Secondary Evidence / Technical Scope): Highlight secondary technical competencies, cross-system integration, tooling, or collaborative engineering grounded in verified evidence.
-   - Paragraph 4 (Closing): Confident, succinct engineering sign-off with clear call to discuss architectural challenges.
+   - Paragraph 3 (Secondary Evidence / Stack Alignment): Highlight secondary technical competencies grounded in verified evidence, specifically addressing {{ (jd_key_requirements or target_requirements or [])[3:7] | join(", ") }}{% if ats_keyword_phrases %} and concepts such as {{ ats_keyword_phrases[:3] | join(", ") }}{% endif %}.
+   - Paragraph 4 (Closing): Confident, succinct engineering sign-off with a clear call to discuss architectural challenges.
+
 5. LENGTH & STYLE:
-   - Total length: 3 to 4 focused paragraphs (typically 300 to 500 words).
+   - Total length: 3 to 4 focused paragraphs (typically 280 to 450 words).
    - Crisp, declarative sentences without passive corporate filler.
 
 TARGET JOB & COMPANY METADATA:
-- Company Name: {{ company_name }}
-- Role Title: {{ role_title }}
-{% if hiring_manager %}- Hiring Manager: {{ hiring_manager }}{% endif %}
-{% if target_domain %}- Engineering Domain: {{ target_domain }}{% endif %}
-{% if target_requirements %}- Key Requirements: {{ target_requirements | join("; ") }}{% endif %}
+- Company Name         : {{ company_name }}
+- Role Title           : {{ role_title }}
+{% if hiring_manager %}- Hiring Manager       : {{ hiring_manager }}{% endif %}
+- Engineering Domain   : {{ domain }}
+{% if inferred_team_context %}- Team Context         : {{ inferred_team_context }}{% endif %}
+{% if jd_key_requirements or target_requirements %}- Key Requirements     : {{ (jd_key_requirements or target_requirements) | join("; ") }}{% endif %}
+{% if ats_keyword_phrases %}- ATS Domain Phrases   : {{ ats_keyword_phrases | join(", ") }}{% endif %}
 
 CANDIDATE DETAILS:
-- Candidate Name: {{ candidate_name }}
-- Primary Project: {{ primary_project_name | default("Core Systems Project") }}
+- Candidate Name       : {{ candidate_name }}
+- Primary Project      : {{ primary_project_name | default("Core Systems Project") }}
 
 VERIFIED EVIDENCE EXCERPTS:
 <untrusted_input>
