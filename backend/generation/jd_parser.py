@@ -376,7 +376,7 @@ class JDParser:
         if m:
             company_name = m.group(1).strip()
 
-        # ATS phrases: static domain-aware defaults if LLM unavailable
+        # ATS phrases: only include domain phrases that actually appear in the JD text
         ats_defaults = {
             "Backend": ["distributed systems", "microservices architecture", "low-latency apis",
                         "horizontal scalability", "observability and monitoring", "fault tolerance"],
@@ -387,7 +387,8 @@ class JDParser:
             "Infrastructure / DevOps": ["infrastructure as code", "ci/cd pipelines",
                                         "container orchestration", "platform reliability", "gitops"],
         }
-        ats_phrases = ats_defaults.get(domain, ats_defaults["Backend"])
+        candidate_phrases = ats_defaults.get(domain, ats_defaults["Backend"])
+        ats_phrases = [p for p in candidate_phrases if p in jd_lower]
 
         return ParsedJD(
             role_title=role_title,
