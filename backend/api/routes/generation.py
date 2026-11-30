@@ -325,7 +325,7 @@ async def get_showcase_data(
         for b in prj.bullets[:2]:
             project_bullets.append({
                 "text": f"{prj.title}: {b.text}",
-                "primary_evidence_id": b.evidence_id or "EVD-2026-0001",
+                "primary_evidence_id": getattr(b, "evidence_id", None) or (b.evidence_ids[0] if getattr(b, "evidence_ids", None) else "EVD-2026-0001"),
                 "claim_type": "ARCHITECTURE",
             })
 
@@ -1122,6 +1122,7 @@ async def generate_resume(
                 approval_status=ApprovalStatus.PENDING,
             )
 
+        clean_role = re.sub(r"[^\w\-]", "_", role_title).strip("_")
         cl_pdf_path = out_dir / f"Cover_Letter_{clean_name}_{clean_role}.pdf"
         cl_typst_src = typst_renderer.render_cover_letter_typst(cover_letter_payload)
         typst_renderer.compile_to_pdf(cl_typst_src, cl_pdf_path)
