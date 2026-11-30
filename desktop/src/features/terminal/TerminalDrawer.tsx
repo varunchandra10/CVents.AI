@@ -334,17 +334,42 @@ export const TerminalDrawer: FC<TerminalDrawerProps> = ({
       );
     };
 
+    const handleStateUpdated = (e: any) => {
+      const s = e.detail || {};
+      if (s.state === "AWAITING_JD_CLARIFICATION") {
+        term.write(
+          `\r\n\x1b[33m[AGENT-1] Missing/ambiguous JD details detected. Please answer the clarification modal.\x1b[0m\r\n`
+        );
+      } else if (s.state === "AWAITING_ATS_FEEDBACK") {
+        const score = typeof s.ats_score === "number" ? `${s.ats_score.toFixed(1)}%` : "< 90%";
+        const missing = (s.ats_review?.missing_must_have || []).join(", ") || "See modal";
+        term.write(
+          `\r\n\x1b[33m[AGENT-4] ATS Match: ${score} (< 90%). Missing: ${missing}\x1b[0m\r\n` +
+          `\x1b[90mReview personalized questions in the Factory modal to rebuild (.docx) or pass as-is.\x1b[0m\r\n`
+        );
+      }
+    };
+
     const handleGenCompleted = (e: any) => {
       const d = e.detail || {};
+      const atsLine =
+        typeof d.ats_score === "number"
+          ? `\x1b[37mATS Score   : \x1b[1;32m${d.ats_score.toFixed(1)}%\x1b[0m\r\n`
+          : "";
+      const missingList = d.ats_review?.missing_must_have || [];
+      const missingLine =
+        missingList.length > 0
+          ? `\x1b[37mMissing     : \x1b[33m${missingList.join(", ")}\x1b[0m\r\n`
+          : "";
       term.write(
         `\r\n\x1b[32m====================================================\x1b[0m\r\n` +
         `\x1b[1;32m[+] RESUME SYNTHESIS & AUDIT COMPLETE!\x1b[0m\r\n` +
         `\x1b[37mCandidate   : \x1b[1;37m${d.candidate_name || "VARUN CHANDRA KOLA"} (${d.candidate_email || "kvarunchandra19@gmail.com"})\x1b[0m\r\n` +
         `\x1b[37mAudit Status: \x1b[1;32m${d.delivery_status || "VERIFIED"}\x1b[0m\r\n` +
-        `\x1b[37mPage Count  : \x1b[1;33m${d.page_count || 1} page(s)\x1b[0m (Fit: ${d.fits_target_pages ? "Optimal" : "Adapted"})\r\n` +
-        `\x1b[37mPDF Resume  : \x1b[1;36m${d.pdf_path || "output/resume.pdf"}\x1b[0m\r\n` +
+        atsLine +
+        missingLine +
         `\x1b[37mWord DOCX   : \x1b[1;36m${d.docx_path || "output/resume.docx"}\x1b[0m\r\n` +
-        `\x1b[37mAudit Log   : \x1b[90m${d.delivery_report_path || "output/report.md"}\x1b[0m\r\n` +
+        (d.pdf_path ? `\x1b[37mPDF Resume  : \x1b[1;36m${d.pdf_path}\x1b[0m\r\n` : "") +
         `\x1b[32m====================================================\x1b[0m\r\n\r\nAgent [CVENTS]> `
       );
     };
@@ -357,6 +382,7 @@ export const TerminalDrawer: FC<TerminalDrawerProps> = ({
     };
 
     window.addEventListener("factory-generation-started", handleGenStarted);
+    window.addEventListener("factory-state-updated", handleStateUpdated);
     window.addEventListener("factory-generation-completed", handleGenCompleted);
     window.addEventListener("factory-generation-failed", handleGenFailed);
 
@@ -424,6 +450,7 @@ export const TerminalDrawer: FC<TerminalDrawerProps> = ({
 
     return () => {
       window.removeEventListener("factory-generation-started", handleGenStarted);
+      window.removeEventListener("factory-state-updated", handleStateUpdated);
       window.removeEventListener("factory-generation-completed", handleGenCompleted);
       window.removeEventListener("factory-generation-failed", handleGenFailed);
       if (container) {

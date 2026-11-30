@@ -6,9 +6,11 @@
 
 import {
   generateResume,
+  factoryIngest,
   downloadArtifact,
   saveBlobToFile,
   GeneratedResumeResponse,
+  FactorySessionResponse,
 } from "../../../api/client";
 
 export interface FactoryEngineOptions {
@@ -5018,39 +5020,25 @@ playApprovalChord();
         );
       }
 
-      // Trigger real multi-agent generation backend pipeline
-      const customOutputDir = typeof localStorage !== 'undefined' ? localStorage.getItem("cvents_output_dir") : null;
-      generateResume({
-        jd_text: rawText,
-        role_title: detectedRole,
-        company_name: detectedCompany,
-        target_skills: finalSkills,
-        generate_cover_letter: Boolean(generateCoverLetter),
-        output_dir: customOutputDir || undefined,
-        target_pages: 2,
-      }).then((res) => {
-        updateDeliverablesModalUI(res);
-        if (typeof window !== "undefined") {
-          (window as any).latestGeneratedResume = res;
-          try {
-            localStorage.setItem("cvents_latest_resume", JSON.stringify(res));
-          } catch {}
-          window.dispatchEvent(
-            new CustomEvent("factory-generation-completed", {
-              detail: res,
-            })
-          );
-        }
-      }).catch((err) => {
-        console.warn("Backend resume generation pipeline error:", err);
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(
-            new CustomEvent("factory-generation-failed", {
-              detail: { error: err?.message || String(err) },
-            })
-          );
-        }
-      });
+      // Trigger real 4-agent factory pipeline (/api/factory/ingest)
+      factoryIngest(rawText, sourceFileName, Boolean(generateCoverLetter))
+        .then((sessionRes) => {
+          handleFactorySessionUpdate(sessionRes);
+        })
+        .catch((err) => {
+          const detailMsg =
+            err?.response?.data?.detail?.message ||
+            err?.message ||
+            String(err);
+          console.warn("Backend 4-agent factory pipeline error:", detailMsg);
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(
+              new CustomEvent("factory-generation-failed", {
+                detail: { error: detailMsg },
+              })
+            );
+          }
+        });
 
       // Feed document onto conveyor and trigger zoom
       resetFullFactorySimulation();
@@ -5060,8 +5048,66 @@ playApprovalChord();
       }, 300);
     }
 
+    function handleFactorySessionUpdate(sessionRes: FactorySessionResponse) {
+      if (!sessionRes) return;
+      if (sessionRes.ingested_jd) {
+        activeJobDescription = {
+          role: sessionRes.ingested_jd.role_title || activeJobDescription.role,
+          company: sessionRes.ingested_jd.company_name || activeJobDescription.company,
+          skills: sessionRes.ingested_jd.must_have_skills || activeJobDescription.skills,
+          source: activeJobDescription.source,
+          generateCoverLetter: activeJobDescription.generateCoverLetter,
+        };
+      }
+
+      if (
+        sessionRes.state === "AWAITING_JD_CLARIFICATION" ||
+        sessionRes.state === "AWAITING_ATS_FEEDBACK"
+      ) {
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("factory-hitl-required", { detail: sessionRes })
+          );
+          window.dispatchEvent(
+            new CustomEvent("factory-state-updated", { detail: sessionRes })
+          );
+        }
+        return;
+      }
+
+      if (sessionRes.state === "COMPLETED") {
+        const mappedResult = {
+          job_id: sessionRes.session_id,
+          candidate_name: "VARUN CHANDRA KOLA",
+          candidate_email: "kvarunchandra19@gmail.com",
+          delivery_status: sessionRes.passed_threshold ? "VERIFIED (>=90% ATS)" : "FINALIZED (WITH GAP REPORT)",
+          ats_score: sessionRes.ats_score,
+          ats_review: sessionRes.ats_review,
+          pdf_path: sessionRes.pdf_path,
+          docx_path: sessionRes.docx_path,
+          markdown_path: sessionRes.markdown_path,
+          delivery_report_path: sessionRes.markdown_path,
+          page_count: 2,
+          fits_target_pages: true,
+        };
+        updateDeliverablesModalUI(mappedResult as any);
+        if (typeof window !== "undefined") {
+          (window as any).latestGeneratedResume = mappedResult;
+          try {
+            localStorage.setItem("cvents_latest_resume", JSON.stringify(mappedResult));
+          } catch {}
+          window.dispatchEvent(
+            new CustomEvent("factory-generation-completed", {
+              detail: mappedResult,
+            })
+          );
+        }
+      }
+    }
+
     if (typeof window !== "undefined") {
       (window as any).processRealJdText = processRealJdText;
+      (window as any).handleFactorySessionUpdate = handleFactorySessionUpdate;
     }
 
     // Drag and Drop onto Window / Canvas

@@ -380,3 +380,125 @@ export async function lintATS(payload: {
   const response = await client.post<ATSLintResponse>("/generation/lint-ats", payload);
   return response.data;
 }
+
+// ==============================================================================
+// 4-Agent Factory API (/api/factory)
+// ==============================================================================
+
+export type FactoryState =
+  | "INGESTING"
+  | "AWAITING_JD_CLARIFICATION"
+  | "RETRIEVING"
+  | "BUILDING_DOCX"
+  | "SCORING_ATS"
+  | "AWAITING_ATS_FEEDBACK"
+  | "COMPLETED"
+  | "FAILED";
+
+export interface FactoryClarificationQuestion {
+  id: string;
+  agent: string;
+  field: string;
+  prompt: string;
+  required: boolean;
+  suggested_default?: string | null;
+  options: string[];
+  context?: string | null;
+}
+
+export interface FactoryAtsReviewResult {
+  ats_score: number;
+  passed_threshold: boolean;
+  matched_skills: string[];
+  missing_must_have: string[];
+  missing_nice_to_have: string[];
+  missing_ats_phrases: string[];
+  personalized_questions: FactoryClarificationQuestion[];
+  report_markdown: string;
+}
+
+export interface FactorySessionResponse {
+  session_id: string;
+  state: FactoryState;
+  ingested_jd?: {
+    role_title: string;
+    company_name: string;
+    seniority: string;
+    engineering_domain: string;
+    must_have_skills: string[];
+    nice_to_have_skills: string[];
+    ats_keyword_phrases: string[];
+    clarified: boolean;
+    warnings: string[];
+  } | null;
+  clarification_questions: FactoryClarificationQuestion[];
+  ats_score?: number | null;
+  passed_threshold?: boolean | null;
+  ats_review?: FactoryAtsReviewResult | null;
+  docx_path?: string | null;
+  pdf_path?: string | null;
+  markdown_path?: string | null;
+  loop_count: number;
+  max_loops: number;
+  warnings: string[];
+  message: string;
+}
+
+export async function factoryIngest(
+  jdText: string,
+  sourceFilename?: string,
+  includeCoverLetter = false
+): Promise<FactorySessionResponse> {
+  const client = await createApiClient();
+  const response = await client.post<FactorySessionResponse>(
+    "/api/factory/ingest",
+    {
+      jd_text: jdText,
+      source_filename: sourceFilename,
+      include_cover_letter: includeCoverLetter,
+    },
+    { timeout: 120000 }
+  );
+  return response.data;
+}
+
+export async function factoryClarify(
+  sessionId: string,
+  answers: Record<string, unknown>
+): Promise<FactorySessionResponse> {
+  const client = await createApiClient();
+  const response = await client.post<FactorySessionResponse>(
+    `/api/factory/${sessionId}/clarify`,
+    { answers },
+    { timeout: 120000 }
+  );
+  return response.data;
+}
+
+export async function factoryAtsFeedback(
+  sessionId: string,
+  payload: {
+    approved_skills?: string[];
+    notes?: Record<string, string>;
+    pass_as_is?: boolean;
+  }
+): Promise<FactorySessionResponse> {
+  const client = await createApiClient();
+  const response = await client.post<FactorySessionResponse>(
+    `/api/factory/${sessionId}/ats-feedback`,
+    payload,
+    { timeout: 120000 }
+  );
+  return response.data;
+}
+
+export async function factoryGetSession(
+  sessionId: string
+): Promise<FactorySessionResponse> {
+  const client = await createApiClient();
+  const response = await client.get<FactorySessionResponse>(
+    `/api/factory/${sessionId}`,
+    { timeout: 30000 }
+  );
+  return response.data;
+}
