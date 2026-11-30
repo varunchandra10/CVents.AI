@@ -16,7 +16,9 @@ if str(REPO_ROOT) not in sys.path:
 import docx
 
 from backend.generation.docx_renderer import DocxRenderer
+from backend.generation.page_fit_optimizer import PageFitOptimizer
 from backend.generation.typst_renderer import TypstRenderer
+from backend.generation.verifier import IndependentVerifier
 from backend.schemas.generation import (
     ApprovalStatus,
     BulletPoint,
@@ -231,28 +233,49 @@ def main():
     out_dir = Path("./output").resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    typst_renderer = TypstRenderer()
-    docx_renderer = DocxRenderer()
+    # Run Spec Step 7.6 Page Fit Optimizer with target_pages=2 (appropriate for M.Tech researcher with publications)
+    optimizer = PageFitOptimizer()
+    opt_payload, layout_report, pdf_path, docx_path = optimizer.optimize_fit(
+        payload=payload,
+        target_pages=2,
+        output_dir=out_dir,
+        base_filename="Resume_Varun_Chandra_Kola",
+    )
 
-    # 1. Typst PDF
-    pdf_path = out_dir / "Resume_Varun_Chandra_Kola.pdf"
-    typst_src = typst_renderer.render_resume_typst(payload)
-    typ_path = out_dir / "Resume_Varun_Chandra_Kola.typ"
-    typ_path.write_text(typst_src, encoding="utf-8")
-    typst_renderer.compile_to_pdf(typst_src, pdf_path)
-    print(f"[VERIFIED] Typst PDF rendered: {pdf_path} ({pdf_path.stat().st_size} bytes)")
-
-    # 2. DOCX
-    docx_path = out_dir / "Resume_Varun_Chandra_Kola.docx"
-    docx_renderer.render_resume_docx(payload, docx_path)
+    print(f"[VERIFIED] Typst PDF rendered: {pdf_path} ({pdf_path.stat().st_size} bytes, {layout_report.final_pages} pages)")
     doc = docx.Document(docx_path)
     print(f"[VERIFIED] Word DOCX rendered: {docx_path} ({docx_path.stat().st_size} bytes, {len(doc.paragraphs)} paragraphs)")
 
-    # 3. Markdown
     md_path = out_dir / "Resume_Varun_Chandra_Kola.md"
-    md_src = docx_renderer.render_markdown(payload)
-    md_path.write_text(md_src, encoding="utf-8")
     print(f"[VERIFIED] Markdown rendered: {md_path} ({md_path.stat().st_size} bytes)")
+    print(f"[VERIFIED] Page Fit Loop: fits={layout_report.fits}, status={layout_report.status}, iterations={layout_report.iterations_count}")
+
+    # Run Spec Step 8 & Step 9 Independent Verifier & Delivery Report
+    verifier = IndependentVerifier()
+    v_report = verifier.verify(
+        payload=opt_payload,
+        pdf_path=pdf_path,
+        docx_path=docx_path,
+        target_pages=2,
+        target_keywords=["PyTorch", "LangGraph", "Deep Learning", "Docker", "ONNX", "Python"],
+        check_link_reachability=False,
+        output_dir=out_dir,
+    )
+    print(f"[VERIFIED] Independent Verifier: passed={v_report.passed}, blockers={v_report.blockers_count}, warnings={v_report.warnings_count}")
+
+    delivery_report_path = out_dir / "report.md"
+    verifier.generate_delivery_report(
+        payload=opt_payload,
+        verification=v_report,
+        layout_report=layout_report,
+        pdf_path=pdf_path,
+        docx_path=docx_path,
+        md_path=md_path,
+        output_path=delivery_report_path,
+        role_title="AI & ML Researcher",
+        company_name="AI Research Lab",
+    )
+    print(f"[VERIFIED] Delivery Report: {delivery_report_path} ({delivery_report_path.stat().st_size} bytes)")
 
     print("\n=== SUCCESS: ALL VARUN CHANDRA KOLA ARTIFACTS GENERATED AND VALIDATED ===")
 

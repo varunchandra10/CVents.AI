@@ -20,7 +20,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from enum import Enum
 import re
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -146,6 +146,18 @@ class BulletPoint(BaseModel):
     quarantined: bool = Field(
         default=False,
         description="True if this bullet was quarantined by the entailment gate. Never shown to user.",
+    )
+    fact_ids: list[str] = Field(
+        default_factory=list,
+        description="Spec fact_ids supporting this bullet (e.g. PR01-003, P-014).",
+    )
+    source_file: str | None = Field(
+        default=None,
+        description="Source markdown file relative path.",
+    )
+    source_line_range: str | None = Field(
+        default=None,
+        description="Source file line range string, e.g. 'L20-L20'.",
     )
 
     @model_validator(mode="after")
@@ -442,8 +454,8 @@ class DocumentRenderRequest(BaseModel):
     profile_revision: int | None = 1
     match_result_id: str | None = None
     template: ResumeTemplate | None = ResumeTemplate.STUDENT_TECHNICAL
-    candidate_name: str = "Alex Mercer"
-    candidate_email: str = "alex.mercer@example.com"
+    candidate_name: str = "Candidate"
+    candidate_email: str = "candidate@example.com"
     candidate_phone: str | None = None
     candidate_location: str | None = None
     candidate_github: str | None = None
@@ -530,10 +542,10 @@ class CoverLetterRenderRequest(BaseModel):
     profile_id: str | None = None
     profile_revision: int | None = 1
     match_result_id: str | None = None
-    candidate_name: str = "Alex Mercer"
-    candidate_email: str = "alex.mercer@example.com"
-    company_name: str = "Datadog"
-    role_title: str = "Principal Distributed Systems Engineer"
+    candidate_name: str = "Candidate"
+    candidate_email: str = "candidate@example.com"
+    company_name: str = "Target Company"
+    role_title: str = "Software Engineer"
     hiring_manager_name: str | None = "Hiring Manager"
     date_str: str | None = None
     opening_paragraph: str
@@ -670,3 +682,76 @@ class DocumentVersion(BaseModel):
                 f"Minimum required: {threshold}. Quarantine failing bullets and regenerate."
             )
         return self
+
+
+# ---------------------------------------------------------------------------
+# Page Fit Layout & Optimization Models (Spec Step 7.6)
+# ---------------------------------------------------------------------------
+
+
+class LayoutChange(BaseModel):
+    """A single deterministic layout modification applied during the page fit loop."""
+
+    model_config = ConfigDict(strict=False)
+
+    iteration: int
+    action: str = Field(description="Action taken (e.g. drop_bullet, shorten_bullet, reduce_spacing, reduce_margins, reduce_font_size)")
+    detail: str = Field(description="Human-readable description of what changed")
+    bullet_id: str | None = None
+    pages_before: int
+    pages_after: int
+
+
+class LayoutReport(BaseModel):
+    """
+    Complete audit report produced by Step 7.6 Page Fit Loop.
+    Written to layout_report.json alongside resume.docx and resume.pdf.
+    """
+
+    model_config = ConfigDict(strict=False)
+
+    target_pages: int
+    final_pages: int
+    fits: bool
+    status: str = Field(description="'passed' or 'needs_user'")
+    iterations_count: int
+    changes: list[LayoutChange] = Field(default_factory=list)
+    removed_bullet_ids: list[str] = Field(default_factory=list)
+    shortened_bullet_ids: list[str] = Field(default_factory=list)
+    final_settings: dict[str, Any] = Field(default_factory=dict)
+    options: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Independent Verifier & Audit Models (Spec Step 8 & Step 9)
+# ---------------------------------------------------------------------------
+
+
+class VerificationFinding(BaseModel):
+    """An individual check result flagged by the Independent Verifier."""
+
+    model_config = ConfigDict(strict=False)
+
+    id: str = Field(description="Unique finding ID (e.g. V01, V02)")
+    check: str = Field(description="Check name: exact_values, docx_structure, link_targets, link_reachability, page_count, extraction_check, keyword_coverage, claim_support")
+    severity: str = Field(description="'blocker' or 'warning'")
+    location: str = Field(description="Location of finding (e.g. bullet ID, section name, file)")
+    detail: str = Field(description="Detailed description of the check outcome")
+    route_to: str = Field(default="S6", description="Routing destination for fix: S2, S4, S5, S6, S7")
+
+
+class VerificationReport(BaseModel):
+    """
+    Complete audit ledger produced by Step 8 Independent Verifier.
+    Written to verification.json alongside resume.docx and resume.pdf.
+    """
+
+    model_config = ConfigDict(strict=False)
+
+    passed: bool = Field(description="True if zero blocker findings were encountered")
+    timestamp: str
+    checks_run: int
+    blockers_count: int
+    warnings_count: int
+    findings: list[VerificationFinding] = Field(default_factory=list)
+

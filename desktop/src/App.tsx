@@ -296,15 +296,9 @@ export default function App(): JSX.Element {
         folderPath={projectFolderPath}
         projectCount={vaultProjects.length > 0 ? vaultProjects.length : 4}
         pendingJob={pendingJob}
-        onDecision={(generateCoverLetter) => {
-          if (pendingJob && typeof window !== "undefined" && (window as any).processRealJdText) {
-            (window as any).processRealJdText(
-              pendingJob.rawText,
-              pendingJob.title,
-              generateCoverLetter
-            );
-          }
+        onDecision={() => {
           setPendingJob(null);
+          setIsTerminalOpen(false);
         }}
       />
 

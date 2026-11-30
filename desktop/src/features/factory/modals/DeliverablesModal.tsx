@@ -3,6 +3,7 @@ import { FC } from "react";
 interface DeliverablesModalProps {
   isOpen: boolean;
   onDownloadDocx: () => void;
+  onDownloadPdf?: () => void;
   onDownloadTxt: () => void;
   onClose: () => void;
 }
@@ -10,6 +11,7 @@ interface DeliverablesModalProps {
 export const DeliverablesModal: FC<DeliverablesModalProps> = ({
   isOpen,
   onDownloadDocx,
+  onDownloadPdf,
   onDownloadTxt,
   onClose,
 }) => {
@@ -33,7 +35,7 @@ export const DeliverablesModal: FC<DeliverablesModalProps> = ({
         </div>
 
         <div className="text-slate-300 text-[11px] leading-relaxed">
-          The factory agents have finished tailoring and auditing your resume! Both in-memory artifacts are compiled and ready on the local disk shelf:
+          The factory agents have finished tailoring and auditing your resume! Compiled artifacts are ready on the local disk shelf:
         </div>
 
         {/* Download cards */}
@@ -48,11 +50,29 @@ export const DeliverablesModal: FC<DeliverablesModalProps> = ({
               </div>
               <div>
                 <div className="font-bold text-slate-100 text-xs">Tailored Resume (.docx)</div>
-                <div className="text-[10px] text-slate-400">Microsoft Word clean format with STAR metrics</div>
+                <div className="text-[10px] text-slate-400">Microsoft Word single-column ATS format with STAR metrics</div>
               </div>
             </div>
             <span className="text-[11px] text-blue-400 font-bold">&darr; DOWNLOAD</span>
           </button>
+
+          {onDownloadPdf && (
+            <button
+              onClick={onDownloadPdf}
+              className="p-3.5 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/50 border border-emerald-500/40 flex items-center justify-between text-left transition-all"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-emerald-600/30 border border-emerald-400 flex items-center justify-center font-bold text-emerald-300">
+                  PDF
+                </div>
+                <div>
+                  <div className="font-bold text-slate-100 text-xs">Compiled Typst Resume (.pdf)</div>
+                  <div className="text-[10px] text-slate-400">Pixel-perfect single-column ATS parsed layout</div>
+                </div>
+              </div>
+              <span className="text-[11px] text-emerald-400 font-bold">&darr; DOWNLOAD</span>
+            </button>
+          )}
 
           <button
             onClick={onDownloadTxt}
@@ -60,11 +80,11 @@ export const DeliverablesModal: FC<DeliverablesModalProps> = ({
           >
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-amber-600/30 border border-amber-400 flex items-center justify-center font-bold text-amber-300">
-                TXT
+                RPT
               </div>
               <div>
-                <div className="font-bold text-slate-100 text-xs">ATS Compliance & Gap Report (.txt)</div>
-                <div className="text-[10px] text-slate-400">Full audit trail, keyword density &amp; decision log</div>
+                <div className="font-bold text-slate-100 text-xs">Delivery Audit Report (.md)</div>
+                <div className="text-[10px] text-slate-400">Independent verifier, requirement coverage &amp; decision log</div>
               </div>
             </div>
             <span className="text-[11px] text-amber-400 font-bold">&darr; DOWNLOAD</span>

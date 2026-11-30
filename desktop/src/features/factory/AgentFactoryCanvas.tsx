@@ -181,9 +181,9 @@ export const AgentFactoryCanvas: FC<AgentFactoryCanvasProps> = memo(({ onViewArt
           <div>
             <div className="text-xs font-bold text-emerald-300 font-mono tracking-wider flex items-center gap-2">
               PROCESSED DELIVERABLES
-              <span className="text-[9px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-1.5 py-0.5 rounded font-mono">ATS 93% MATCH</span>
+              <span id="modalAtsScoreBadge" className="text-[9px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-1.5 py-0.5 rounded font-mono">ATS 93% MATCH</span>
             </div>
-            <div className="text-[11px] text-slate-400">Archived on Master Wooden Shelf {"\u2022"} Ready for Application</div>
+            <div id="modalStatusSub" className="text-[11px] text-slate-400">Archived on Master Wooden Shelf {"\u2022"} Ready for Application</div>
           </div>
         </div>
         <button id="btnCloseModal" className="text-slate-400 hover:text-white text-sm font-mono px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 cursor-pointer">
@@ -191,7 +191,7 @@ export const AgentFactoryCanvas: FC<AgentFactoryCanvasProps> = memo(({ onViewArt
         </button>
       </div>
 
-      {/*  File 1: Word Document (.docx)  */}
+      {/*  File 1: Resume (.docx & .pdf)  */}
       <div className="p-3.5 rounded-xl bg-slate-800/50 border border-blue-500/40 hover:border-blue-400/70 transition-all flex items-start gap-3.5">
         <div className="w-10 h-10 rounded-lg bg-blue-600/20 border border-blue-500/60 flex flex-col items-center justify-center text-blue-400 font-mono font-bold text-xs shrink-0">
           <span className="text-[10px] text-blue-300 font-bold">DOC</span>
@@ -204,40 +204,44 @@ export const AgentFactoryCanvas: FC<AgentFactoryCanvasProps> = memo(({ onViewArt
           <div className="text-[11px] text-slate-400 mt-1 leading-relaxed">
             Tailored ATS-friendly resume formatted with standard section headings, non-AI human phrasing, and verified XYZ quantified metrics.
           </div>
-          <div className="mt-2.5 flex items-center gap-2">
+          <div className="mt-2.5 flex items-center gap-2 flex-wrap">
             <button id="btnDownloadDocx" className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-mono text-[10px] font-bold shadow-md shadow-blue-950/40 flex items-center gap-1.5 cursor-pointer">
               <span>{"\u2B07"}</span>
               <span>DOWNLOAD .DOCX</span>
             </button>
-            <span className="text-[9px] text-emerald-400 font-mono">ATS Verified (93%)</span>
+            <button id="btnDownloadPdf" className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-[10px] font-bold shadow-md shadow-emerald-950/40 flex items-center gap-1.5 cursor-pointer">
+              <span>{"\u2B07"}</span>
+              <span>DOWNLOAD .PDF</span>
+            </button>
+            <span id="modalDocxScore" className="text-[9px] text-emerald-400 font-mono">ATS Verified (93%)</span>
           </div>
         </div>
       </div>
 
-      {/*  File 2: Text Gap Report (.txt)  */}
+      {/*  File 2: Audit & Tailoring Report (.md)  */}
       <div className="p-3.5 rounded-xl bg-slate-800/50 border border-amber-500/40 hover:border-amber-400/70 transition-all flex items-start gap-3.5">
         <div className="w-10 h-10 rounded-lg bg-amber-600/20 border border-amber-500/60 flex flex-col items-center justify-center text-amber-400 font-mono font-bold text-xs shrink-0">
-          <span className="text-[10px] text-amber-300 font-bold">TXT</span>
-          <span className="text-[8px] text-amber-400">.txt</span>
+          <span className="text-[10px] text-amber-300 font-bold">RPT</span>
+          <span className="text-[8px] text-amber-400">.md</span>
         </div>
         <div className="flex-1 min-w-0">
           <div className="text-xs font-bold text-slate-100 font-mono truncate" id="modalTxtName">
-            ATS_friendly_Senior_Backend_Engineer_Google.txt
+            Delivery_Report_Kola_Varun_Chandra.md
           </div>
           <div className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-            Full ATS gap breakdown: Matched skills (Kubernetes, Kafka, Go, Distributed Systems), matched score 93/100, and interview talking points.
+            Full delivery audit report: Independent verification results, zero table/textbox checks, exact metric checks, and requirement coverage.
           </div>
           <div className="mt-2.5 flex items-center gap-2">
             <button id="btnDownloadTxt" className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-mono text-[10px] font-bold shadow-md shadow-amber-950/40 flex items-center gap-1.5 cursor-pointer">
               <span>{"\u2B07"}</span>
-              <span>VIEW AUDIT REPORT</span>
+              <span>DOWNLOAD AUDIT REPORT</span>
             </button>
-            <span className="text-[9px] text-amber-300 font-mono">Score: 93/100</span>
+            <span id="modalReportStatus" className="text-[9px] text-amber-300 font-mono">Audit: PASSED</span>
           </div>
         </div>
       </div>
 
-      {/* File 3: Cover Letter (.docx) (Dynamically shown when cover letter requested) */}
+      {/* File 3: Cover Letter (.docx & .pdf) (Dynamically shown when cover letter requested) */}
       <div id="modalCoverLetterCard" className="hidden p-3.5 rounded-xl bg-slate-800/50 border border-purple-500/40 hover:border-purple-400/70 transition-all flex items-start gap-3.5">
         <div className="w-10 h-10 rounded-lg bg-purple-600/20 border border-purple-500/60 flex flex-col items-center justify-center text-purple-400 font-mono font-bold text-xs shrink-0">
           <span className="text-[10px] text-purple-300 font-bold">DOC</span>
@@ -250,10 +254,14 @@ export const AgentFactoryCanvas: FC<AgentFactoryCanvasProps> = memo(({ onViewArt
           <div className="text-[11px] text-slate-400 mt-1 leading-relaxed">
             Tailored, authentic 3-paragraph technical cover letter citing verified evidence from local project markdown files.
           </div>
-          <div className="mt-2.5 flex items-center gap-2">
+          <div className="mt-2.5 flex items-center gap-2 flex-wrap">
             <button id="btnDownloadCoverLetterDocx" className="px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-mono text-[10px] font-bold shadow-md shadow-purple-950/40 flex items-center gap-1.5 cursor-pointer">
               <span>{"\u2B07"}</span>
-              <span>DOWNLOAD COVER LETTER</span>
+              <span>DOWNLOAD .DOCX</span>
+            </button>
+            <button id="btnDownloadCoverLetterPdf" className="px-3 py-1 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-mono text-[10px] font-bold shadow-md shadow-pink-950/40 flex items-center gap-1.5 cursor-pointer">
+              <span>{"\u2B07"}</span>
+              <span>DOWNLOAD .PDF</span>
             </button>
             <span className="text-[9px] text-purple-300 font-mono">Tailored Cover Letter</span>
           </div>

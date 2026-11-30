@@ -4,6 +4,8 @@ Local Ollama Provider implementation with strict localhost enforcement,
 GBNF JSON Schema constrained generation, health verification, and embeddings.
 """
 
+import socket
+import time
 from typing import Any, Sequence, TypeVar
 import urllib.parse
 import httpx
@@ -25,6 +27,9 @@ class OllamaProvider:
     Enforces zero external data egress by rejecting non-loopback endpoints.
     """
 
+    _GLOBAL_OFFLINE_TIMESTAMP: float = 0.0
+    _OFFLINE_COOLDOWN: float = 30.0
+
     def __init__(
         self,
         base_url: str = "http://127.0.0.1:11434",
@@ -38,12 +43,24 @@ class OllamaProvider:
         self.default_embed_model = default_embed_model
         self.timeout_seconds = timeout_seconds
         self._validate_local_binding(self.base_url)
+        parsed = urllib.parse.urlparse(self.base_url)
+        self._host = parsed.hostname or "127.0.0.1"
+        self._port = parsed.port or 11434
 
         self._custom_client = client is not None
         self._client = client or httpx.AsyncClient(
             base_url=self.base_url,
-            timeout=httpx.Timeout(timeout_seconds, connect=5.0),
+            timeout=httpx.Timeout(timeout_seconds, connect=1.0),
         )
+
+    @staticmethod
+    def _is_socket_reachable(host: str, port: int, timeout: float = 0.2) -> bool:
+        """Fast non-blocking probe to verify loopback socket before making HTTP requests."""
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return True
+        except Exception:
+            return False
 
     @staticmethod
     def _validate_local_binding(url: str) -> None:
@@ -67,6 +84,18 @@ class OllamaProvider:
         **kwargs: Any,
     ) -> LLMResponse:
         """Executes raw text completion via Ollama /api/generate."""
+        if time.time() - OllamaProvider._GLOBAL_OFFLINE_TIMESTAMP < OllamaProvider._OFFLINE_COOLDOWN:
+            raise OllamaError(
+                f"Local Ollama at {self.base_url} is currently offline (circuit breaker active).",
+                code="OLLAMA_CONNECTION_REFUSED",
+            )
+        if not self._is_socket_reachable(self._host, self._port):
+            OllamaProvider._GLOBAL_OFFLINE_TIMESTAMP = time.time()
+            raise OllamaError(
+                f"Failed to connect to local Ollama at {self.base_url}. Verify Ollama is running.",
+                code="OLLAMA_CONNECTION_REFUSED",
+            )
+
         target_model = model or self.default_model
         payload: dict[str, Any] = {
             "model": target_model,
@@ -99,12 +128,14 @@ class OllamaProvider:
                 raw=data,
             )
         except httpx.ConnectError as exc:
+            OllamaProvider._GLOBAL_OFFLINE_TIMESTAMP = time.time()
             logger.error("ollama_connection_failed", base_url=self.base_url, error=str(exc))
             raise OllamaError(
                 f"Failed to connect to local Ollama at {self.base_url}. Verify Ollama is running.",
                 code="OLLAMA_CONNECTION_REFUSED",
             ) from exc
         except httpx.TimeoutException as exc:
+            OllamaProvider._GLOBAL_OFFLINE_TIMESTAMP = time.time()
             logger.error("ollama_timeout", timeout_seconds=self.timeout_seconds)
             raise OllamaError(
                 f"Ollama inference timed out after {self.timeout_seconds}s.",
@@ -133,6 +164,18 @@ class OllamaProvider:
         to Ollama's 'format' parameter, enforcing sampler grammar (GBNF), then
         strictly validates the parsed JSON through Pydantic v2.
         """
+        if time.time() - OllamaProvider._GLOBAL_OFFLINE_TIMESTAMP < OllamaProvider._OFFLINE_COOLDOWN:
+            raise OllamaError(
+                f"Local Ollama at {self.base_url} is currently offline (circuit breaker active).",
+                code="OLLAMA_CONNECTION_REFUSED",
+            )
+        if not self._is_socket_reachable(self._host, self._port):
+            OllamaProvider._GLOBAL_OFFLINE_TIMESTAMP = time.time()
+            raise OllamaError(
+                f"Failed to connect to local Ollama at {self.base_url}. Verify Ollama is running.",
+                code="OLLAMA_CONNECTION_REFUSED",
+            )
+
         target_model = model or self.default_model
         json_schema = schema.model_json_schema()
 
@@ -160,12 +203,14 @@ class OllamaProvider:
             data = response.json()
             raw_json = data.get("response", "")
         except httpx.ConnectError as exc:
+            OllamaProvider._GLOBAL_OFFLINE_TIMESTAMP = time.time()
             logger.error("ollama_connection_failed", base_url=self.base_url, error=str(exc))
             raise OllamaError(
                 f"Failed to connect to local Ollama at {self.base_url}. Verify Ollama is running.",
                 code="OLLAMA_CONNECTION_REFUSED",
             ) from exc
         except httpx.TimeoutException as exc:
+            OllamaProvider._GLOBAL_OFFLINE_TIMESTAMP = time.time()
             logger.error("ollama_timeout", timeout_seconds=self.timeout_seconds)
             raise OllamaError(
                 f"Ollama inference timed out after {self.timeout_seconds}s.",
