@@ -2,26 +2,26 @@
 // Single-column linear text stream: 100% extractable by ATS parsers with 0 tabular traps.
 
 #set page(
-  paper: "us-letter",
-  margin: (x: 1.25cm, top: 1.1cm, bottom: 1.1cm),
+  paper: "{{ paper_size | default('us-letter') }}",
+  margin: (x: {{ margin_x | default('1.25cm') }}, top: {{ margin_top | default('1.1cm') }}, bottom: {{ margin_bottom | default('1.1cm') }}),
 )
 
 #set text(
-  font: ("Liberation Sans", "Helvetica Neue", "Arial"),
-  size: 9.2pt,
+  font: ("Calibri", "Arial", "Liberation Sans", "Helvetica Neue"),
+  size: {{ body_font_size | default('10.0pt') }},
   fill: rgb("#111827"),
 )
 
-#set par(justify: true, leading: 0.52em)
-#set list(spacing: 0.45em, marker: [•])
+#set par(justify: true, leading: {{ line_leading | default('0.52em') }})
+#set list(spacing: {{ list_spacing | default('0.45em') }}, marker: [•])
 
 // Style top-level section headings with full-width rule
 #show heading.where(level: 1): it => block(
-  above: 0.85em,
-  below: 0.45em,
+  above: {{ heading_above | default('0.85em') }},
+  below: {{ heading_below | default('0.45em') }},
   stack(
     spacing: 0.22em,
-    text(weight: "bold", size: 10.2pt, upper(it.body)),
+    text(weight: "bold", size: {{ heading_font_size | default('11.0pt') }}, upper(it.body)),
     line(length: 100%, stroke: 0.65pt + rgb("#374151")),
   )
 )
@@ -31,16 +31,16 @@
   #text(weight: "bold", size: 16pt)[{{ candidate_name }}] \
   {% if candidate_role_subtitle %}
     #v(0.12em)
-    #text(weight: "bold", size: 9pt, fill: rgb("#374151"))[{{ candidate_role_subtitle }}] \
+    #text(weight: "bold", size: 9.5pt, fill: rgb("#374151"))[{{ candidate_role_subtitle }}] \
   {% endif %}
   #v(0.15em)
-  #text(size: 8.8pt, fill: rgb("#1f2937"))[
+  #text(size: 9.2pt, fill: rgb("#1f2937"))[
     {% if candidate_location %}{{ candidate_location }}{% endif %}
     {% if candidate_phone %} | #link("tel:" + "{{ candidate_phone }}")[#text("{{ candidate_phone }}")]{% endif %}
     {% if candidate_email %} | #link("mailto:" + "{{ candidate_email }}")[#text("{{ candidate_email }}")]{% endif %}
   ] \
   #v(0.12em)
-  #text(size: 8.8pt)[
+  #text(size: 9.2pt)[
     {% if github_url %}#link("{{ github_url }}")[#text(fill: rgb("#1d4ed8"))[{{ github_display }}]]{% endif %}
     {% if linkedin_url %}{% if github_url %} | {% endif %}#link("{{ linkedin_url }}")[#text(fill: rgb("#1d4ed8"))[{{ linkedin_display }}]]{% endif %}
     {% if portfolio_url %}{% if github_url or linkedin_url %} | {% endif %}#link("{{ portfolio_url }}")[#text(fill: rgb("#1d4ed8"))[{{ portfolio_display }}]]{% endif %}
@@ -52,7 +52,7 @@
 
 {% if professional_summary %}
 = Summary
-#text(size: 9pt)[{{ professional_summary }}]
+#text(size: 10pt)[{{ professional_summary }}]
 {% endif %}
 
 {% for section in sections %}
@@ -79,14 +79,14 @@
 {% for bullet in entry.bullets %}
 - {{ bullet.text }}
 {% endfor %}
-#v(0.3em)
+#v({{ entry_spacing | default('0.3em') }})
 {% endfor %}
 {% endif %}
 
 {% if section.free_text_lines %}
 {% for line in section.free_text_lines %}
-#block(spacing: 0.30em)[
-  #par(leading: 0.52em)[
+#block(spacing: {{ block_spacing | default('0.30em') }})[
+  #par(leading: {{ line_leading | default('0.52em') }})[
     {% if line.has_bullet and line.has_heading %}
       #text(weight: "bold")[• {{ line.heading }}:] {{ line.body }}
     {% elif line.has_heading %}
@@ -99,17 +99,17 @@
   ]
 ]
 {% endfor %}
-#v(0.25em)
+#v({{ section_spacing | default('0.25em') }})
 {% elif section.free_text %}
-#par(leading: 0.52em)[{{ section.free_text }}]
-#v(0.25em)
+#par(leading: {{ line_leading | default('0.52em') }})[{{ section.free_text }}]
+#v({{ section_spacing | default('0.25em') }})
 {% endif %}
 
 {% if section.bullets and not section.entries %}
 {% for bullet in section.bullets %}
 - {{ bullet.text }}
 {% endfor %}
-#v(0.25em)
+#v({{ section_spacing | default('0.25em') }})
 {% endif %}
 
 {% endfor %}

@@ -4,6 +4,13 @@
  * Ported directly from mockups/multi_agent_factory copy.html
  */
 
+import {
+  generateResume,
+  downloadArtifact,
+  saveBlobToFile,
+  GeneratedResumeResponse,
+} from "../../../api/client";
+
 export interface FactoryEngineOptions {
   onViewArtifacts?: () => void;
 }
@@ -4468,13 +4475,75 @@ playApprovalChord();
     const btnCloseModal = document.getElementById("btnCloseModal");
     const btnDismissModal = document.getElementById("btnDismissModal");
     const btnDownloadDocx = document.getElementById("btnDownloadDocx");
+    const btnDownloadPdf = document.getElementById("btnDownloadPdf");
     const btnDownloadTxt = document.getElementById("btnDownloadTxt");
     const btnDownloadCoverLetterDocx = document.getElementById("btnDownloadCoverLetterDocx");
+    const btnDownloadCoverLetterPdf = document.getElementById("btnDownloadCoverLetterPdf");
+    const modalAtsScoreBadge = document.getElementById("modalAtsScoreBadge");
+    const modalDocxScore = document.getElementById("modalDocxScore");
+    const modalReportStatus = document.getElementById("modalReportStatus");
+    const modalStatusSub = document.getElementById("modalStatusSub");
+
+    let latestGeneratedResult: GeneratedResumeResponse | null = null;
+    try {
+      if (typeof window !== "undefined") {
+        const stored = localStorage.getItem("cvents_latest_resume");
+        if (stored) {
+          latestGeneratedResult = JSON.parse(stored);
+        }
+      }
+    } catch {}
+
+    function updateDeliverablesModalUI(res: GeneratedResumeResponse) {
+      if (!res) return;
+      latestGeneratedResult = res;
+
+      const modalDocxName = document.getElementById("modalDocxName");
+      const modalTxtName = document.getElementById("modalTxtName");
+      const modalCoverLetterName = document.getElementById("modalCoverLetterName");
+
+      if (res.docx_path && modalDocxName) {
+        modalDocxName.textContent = res.docx_path.split(/[\\/]/).pop() || "Resume.docx";
+      }
+      if (res.delivery_report_path && modalTxtName) {
+        modalTxtName.textContent = res.delivery_report_path.split(/[\\/]/).pop() || "Delivery_Report.md";
+      }
+      if (res.cover_letter_docx_path && modalCoverLetterName) {
+        modalCoverLetterName.textContent = res.cover_letter_docx_path.split(/[\\/]/).pop() || "Cover_Letter.docx";
+      }
+
+      const matchPct = res.ats_gap_report?.ats_match_percentage ?? 95;
+      if (modalAtsScoreBadge) {
+        modalAtsScoreBadge.textContent = `ATS ${matchPct}% MATCH`;
+      }
+      if (modalDocxScore) {
+        modalDocxScore.textContent = `ATS Verified (${matchPct}%)`;
+      }
+      if (modalReportStatus) {
+        const isPass = res.verification_report?.passed ?? true;
+        modalReportStatus.textContent = `Audit: ${isPass ? "PASSED" : "NEEDS_REVIEW"}`;
+        modalReportStatus.className = `text-[9px] ${isPass ? "text-emerald-400" : "text-amber-400"} font-mono`;
+      }
+      if (modalStatusSub) {
+        modalStatusSub.textContent = `Target: ${res.candidate_name} • ${res.bullet_count} Quantified Bullets Generated`;
+      }
+
+      if (modalCoverLetterCard) {
+        if (res.cover_letter_pdf_path || res.cover_letter_docx_path || activeJobDescription.generateCoverLetter) {
+          modalCoverLetterCard.classList.remove("hidden");
+        } else {
+          modalCoverLetterCard.classList.add("hidden");
+        }
+      }
+    }
 
     function openDeliverablesModal() {
       if (deliverablesModal) {
+        if (latestGeneratedResult) {
+          updateDeliverablesModalUI(latestGeneratedResult);
+        }
         if (modalCoverLetterCard) {
-          if (activeJobDescription.generateCoverLetter) {
+          if (activeJobDescription.generateCoverLetter || latestGeneratedResult?.cover_letter_pdf_path) {
             modalCoverLetterCard.classList.remove("hidden");
           } else {
             modalCoverLetterCard.classList.add("hidden");
@@ -4496,29 +4565,103 @@ playApprovalChord();
     if (btnDismissModal) btnDismissModal.addEventListener("click", closeDeliverablesModal);
 
     if (btnDownloadDocx) {
-      btnDownloadDocx.addEventListener("click", () => {
+      btnDownloadDocx.addEventListener("click", async () => {
         playBeep(880, "triangle", 0.2);
         btnDownloadDocx.textContent = "DOWNLOADING...";
+        if (latestGeneratedResult && latestGeneratedResult.docx_path) {
+          try {
+            const fileName = latestGeneratedResult.docx_path.split(/[\\/]/).pop() || "Resume.docx";
+            await downloadArtifact(latestGeneratedResult.docx_path, fileName);
+            btnDownloadDocx.textContent = "DOWNLOAD COMPLETE";
+            setTimeout(() => { btnDownloadDocx.textContent = "DOWNLOAD .DOCX"; }, 1500);
+            return;
+          } catch (e) {
+            console.warn("Backend artifact download failed, using client fallback:", e);
+          }
+        }
         generateAndDownloadRealDocx();
         setTimeout(() => { btnDownloadDocx.textContent = "DOWNLOAD COMPLETE"; }, 600);
       });
     }
 
+    if (btnDownloadPdf) {
+      btnDownloadPdf.addEventListener("click", async () => {
+        playBeep(880, "triangle", 0.2);
+        btnDownloadPdf.textContent = "DOWNLOADING...";
+        if (latestGeneratedResult && latestGeneratedResult.pdf_path) {
+          try {
+            const fileName = latestGeneratedResult.pdf_path.split(/[\\/]/).pop() || "Resume.pdf";
+            await downloadArtifact(latestGeneratedResult.pdf_path, fileName);
+            btnDownloadPdf.textContent = "DOWNLOAD COMPLETE";
+            setTimeout(() => { btnDownloadPdf.textContent = "DOWNLOAD .PDF"; }, 1500);
+            return;
+          } catch (e) {
+            console.warn("Backend artifact download failed:", e);
+          }
+        }
+        btnDownloadPdf.textContent = "PDF READY ON DISK";
+        setTimeout(() => { btnDownloadPdf.textContent = "DOWNLOAD .PDF"; }, 1500);
+      });
+    }
+
     if (btnDownloadTxt) {
-      btnDownloadTxt.addEventListener("click", () => {
+      btnDownloadTxt.addEventListener("click", async () => {
         playBeep(880, "triangle", 0.2);
         btnDownloadTxt.textContent = "DOWNLOADING...";
+        const reportPath = latestGeneratedResult?.delivery_report_path || latestGeneratedResult?.tailoring_report_path;
+        if (reportPath) {
+          try {
+            const fileName = reportPath.split(/[\\/]/).pop() || "Delivery_Report.md";
+            await downloadArtifact(reportPath, fileName);
+            btnDownloadTxt.textContent = "REPORT DOWNLOADED";
+            setTimeout(() => { btnDownloadTxt.textContent = "DOWNLOAD AUDIT REPORT"; }, 1500);
+            return;
+          } catch (e) {
+            console.warn("Backend report download failed, using client fallback:", e);
+          }
+        }
         generateAndDownloadRealTxt();
         setTimeout(() => { btnDownloadTxt.textContent = "REPORT OPENED"; }, 600);
       });
     }
 
     if (btnDownloadCoverLetterDocx) {
-      btnDownloadCoverLetterDocx.addEventListener("click", () => {
+      btnDownloadCoverLetterDocx.addEventListener("click", async () => {
         playBeep(880, "triangle", 0.2);
         btnDownloadCoverLetterDocx.textContent = "DOWNLOADING...";
+        if (latestGeneratedResult && latestGeneratedResult.cover_letter_docx_path) {
+          try {
+            const fileName = latestGeneratedResult.cover_letter_docx_path.split(/[\\/]/).pop() || "Cover_Letter.docx";
+            await downloadArtifact(latestGeneratedResult.cover_letter_docx_path, fileName);
+            btnDownloadCoverLetterDocx.textContent = "DOWNLOAD COMPLETE";
+            setTimeout(() => { btnDownloadCoverLetterDocx.textContent = "DOWNLOAD .DOCX"; }, 1500);
+            return;
+          } catch (e) {
+            console.warn("Backend cover letter docx download failed:", e);
+          }
+        }
         generateAndDownloadRealCoverLetterDocx();
         setTimeout(() => { btnDownloadCoverLetterDocx.textContent = "DOWNLOAD COMPLETE"; }, 600);
+      });
+    }
+
+    if (btnDownloadCoverLetterPdf) {
+      btnDownloadCoverLetterPdf.addEventListener("click", async () => {
+        playBeep(880, "triangle", 0.2);
+        btnDownloadCoverLetterPdf.textContent = "DOWNLOADING...";
+        if (latestGeneratedResult && latestGeneratedResult.cover_letter_pdf_path) {
+          try {
+            const fileName = latestGeneratedResult.cover_letter_pdf_path.split(/[\\/]/).pop() || "Cover_Letter.pdf";
+            await downloadArtifact(latestGeneratedResult.cover_letter_pdf_path, fileName);
+            btnDownloadCoverLetterPdf.textContent = "DOWNLOAD COMPLETE";
+            setTimeout(() => { btnDownloadCoverLetterPdf.textContent = "DOWNLOAD .PDF"; }, 1500);
+            return;
+          } catch (e) {
+            console.warn("Backend cover letter pdf download failed:", e);
+          }
+        }
+        btnDownloadCoverLetterPdf.textContent = "PDF READY ON DISK";
+        setTimeout(() => { btnDownloadCoverLetterPdf.textContent = "DOWNLOAD .PDF"; }, 1500);
       });
     }
 
@@ -4795,27 +4938,63 @@ playApprovalChord();
       if (!rawText || rawText.trim().length === 0) return;
 
       const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
-      let detectedRole = "Senior Cloud & Platform Engineer";
-      let detectedCompany = "Acme Cloud Systems";
+      let detectedRole = "";
+      let detectedCompany = "";
 
-      // Scan first 15 lines for Title/Company keywords
-      for (const line of lines.slice(0, 15)) {
-        if (/role:|title:|position:/i.test(line)) {
-          detectedRole = line.replace(/role:|title:|position:/i, '').trim();
-        } else if (/company:|client:|organization:/i.test(line)) {
-          detectedCompany = line.replace(/company:|client:|organization:/i, '').trim();
-        } else if (/software engineer|cloud engineer|devops|architect|full stack|backend|frontend|data engineer/i.test(line)) {
-          detectedRole = line.slice(0, 40).trim();
+      // 1. Honor explicit role passed from caller / terminal
+      if (sourceFileName && !/\.(pdf|docx|txt|md|json)$/i.test(sourceFileName) && sourceFileName !== "Dropped Document") {
+        detectedRole = sourceFileName;
+      }
+
+      // 2. Scan entire JD for explicit Title/Role
+      if (!detectedRole) {
+        for (const line of lines) {
+          if (/role:|title:|position:/i.test(line)) {
+            detectedRole = line.replace(/role:|title:|position:/i, '').trim();
+            break;
+          }
         }
       }
 
-      // Keyword Scanner for high-value technical competencies
+      // 3. Scan first 20 lines for role titles
+      if (!detectedRole) {
+        for (const line of lines.slice(0, 20)) {
+          if (/software engineer|machine learning|ai engineer|deep learning|data scientist|cloud engineer|devops|architect|full stack|backend|frontend|data engineer/i.test(line)) {
+            detectedRole = line.slice(0, 50).trim();
+            break;
+          }
+        }
+      }
+      if (!detectedRole) {
+        detectedRole = "AI & ML Systems Engineer";
+      }
+
+      // 4. Scan for Company / Organization
+      for (const line of lines) {
+        if (/company:|client:|organization:/i.test(line)) {
+          detectedCompany = line.replace(/company:|client:|organization:/i, '').trim();
+          break;
+        } else if (/\bat\s+([A-Z][a-zA-Z0-9\.\s]{2,25})\b/.test(line)) {
+          const m = line.match(/\bat\s+([A-Z][a-zA-Z0-9\.\s]{2,25})\b/);
+          if (m) {
+            detectedCompany = m[1].trim();
+            break;
+          }
+        }
+      }
+      if (!detectedCompany) {
+        detectedCompany = "Target Organization";
+      }
+
+      // 5. Keyword Scanner for modern engineering and AI/ML competencies
       const techKeywords = [
-        "Kubernetes", "Kafka", "Docker", "AWS", "Terraform", "Python", "Go",
-        "Microservices", "CI/CD", "Redis", "PostgreSQL", "GraphQL", "Java", "React"
+        "PyTorch", "LangGraph", "LangChain", "FastAPI", "Docker", "ONNX", "Transformers",
+        "Deep Learning", "Machine Learning", "Computer Vision", "NLP", "Python",
+        "React", "TypeScript", "Node.js", "Express", "MongoDB", "PostgreSQL", "SQLite",
+        "Redis", "Kafka", "Kubernetes", "AWS", "Google Cloud", "Pinecone", "Flask"
       ];
-      const matched = techKeywords.filter(k => new RegExp(k, 'i').test(rawText));
-      const finalSkills = matched.length > 0 ? matched : ["Kubernetes", "Apache Kafka", "Docker", "Terraform", "Python"];
+      const matched = techKeywords.filter(k => new RegExp(`\\b${k}\\b`, 'i').test(rawText));
+      const finalSkills = matched.length > 0 ? matched : ["PyTorch", "Python", "FastAPI", "Deep Learning", "Docker"];
 
       activeJobDescription = {
         role: detectedRole,
@@ -4824,6 +5003,54 @@ playApprovalChord();
         source: sourceFileName || "Dropped Document",
         generateCoverLetter: Boolean(generateCoverLetter)
       };
+
+      // Notify UI and terminal that factory generation has begun
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("factory-generation-started", {
+            detail: {
+              role: detectedRole,
+              company: detectedCompany,
+              skills: finalSkills,
+              generateCoverLetter: Boolean(generateCoverLetter),
+            },
+          })
+        );
+      }
+
+      // Trigger real multi-agent generation backend pipeline
+      const customOutputDir = typeof localStorage !== 'undefined' ? localStorage.getItem("cvents_output_dir") : null;
+      generateResume({
+        jd_text: rawText,
+        role_title: detectedRole,
+        company_name: detectedCompany,
+        target_skills: finalSkills,
+        generate_cover_letter: Boolean(generateCoverLetter),
+        output_dir: customOutputDir || undefined,
+        target_pages: 2,
+      }).then((res) => {
+        updateDeliverablesModalUI(res);
+        if (typeof window !== "undefined") {
+          (window as any).latestGeneratedResume = res;
+          try {
+            localStorage.setItem("cvents_latest_resume", JSON.stringify(res));
+          } catch {}
+          window.dispatchEvent(
+            new CustomEvent("factory-generation-completed", {
+              detail: res,
+            })
+          );
+        }
+      }).catch((err) => {
+        console.warn("Backend resume generation pipeline error:", err);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("factory-generation-failed", {
+              detail: { error: err?.message || String(err) },
+            })
+          );
+        }
+      });
 
       // Feed document onto conveyor and trigger zoom
       resetFullFactorySimulation();

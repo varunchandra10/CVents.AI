@@ -16,7 +16,7 @@ export const ProjectFolderIcon: FC<ProjectFolderIconProps> = ({
   return (
     <button
       onClick={onClick}
-      title={`Project Markdown Folder [📁 projects: ${projectCount} .md]`}
+      title={`Project Markdown Folder [projects: ${projectCount} .md]`}
       className={`relative font-pixel select-none cursor-pointer flex items-center justify-center w-9 h-9 rounded-none border-2 transition-all active:translate-x-0.5 active:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(2,6,23,0.95)] ${
         isOpen
           ? "bg-amber-500 text-slate-950 border-amber-300 font-bold"

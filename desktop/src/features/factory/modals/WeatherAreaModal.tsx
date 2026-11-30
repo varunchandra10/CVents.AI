@@ -58,7 +58,7 @@ export const WeatherAreaModal: FC<WeatherAreaModalProps> = ({
           disabled={isDetecting}
           className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-sky-600/30 transition-all"
         >
-          <span>📍</span>
+          <span className="font-mono text-xs">[GPS]</span>
           <span>{isDetecting ? "DETECTING LIVE POSITION..." : "DETECT MY EXACT GPS LOCATION"}</span>
         </button>
 

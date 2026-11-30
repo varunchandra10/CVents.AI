@@ -51,8 +51,12 @@ class TypstRenderer:
             autoescape=False,
         )
 
-    def render_resume_typst(self, payload: ResumePayload) -> str:
-        """Renders Typst source code for a ResumePayload."""
+    def render_resume_typst(
+        self,
+        payload: ResumePayload,
+        layout: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        """Renders Typst source code for a ResumePayload with optional layout parameters."""
         template = self.jinja_env.get_template("resume_single_column.typ.j2")
 
         def _clean_link(url: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
@@ -144,23 +148,27 @@ class TypstRenderer:
                 "free_text": _esc_typst(sec.free_text) if sec.free_text else None,
             })
 
-        return template.render(
-            candidate_name=_esc_typst(payload.candidate_name),
-            candidate_role_subtitle=_esc_typst(getattr(payload, "candidate_role_subtitle", None)),
-            candidate_email=payload.candidate_email,
-            candidate_phone=payload.candidate_phone,
-            candidate_location=_esc_typst(payload.candidate_location),
-            github_url=gh_url,
-            github_display=_esc_typst(gh_display) if gh_display else None,
-            linkedin_url=li_url,
-            linkedin_display=_esc_typst(li_display) if li_display else None,
-            portfolio_url=pf_url,
-            portfolio_display=_esc_typst(pf_display) if pf_display else None,
-            orcid_url=or_url,
-            orcid_display=_esc_typst(or_display) if or_display else None,
-            professional_summary=_esc_typst(payload.professional_summary) if payload.professional_summary else None,
-            sections=clean_sections,
-        )
+        render_kwargs = {
+            "candidate_name": _esc_typst(payload.candidate_name),
+            "candidate_role_subtitle": _esc_typst(getattr(payload, "candidate_role_subtitle", None)),
+            "candidate_email": payload.candidate_email,
+            "candidate_phone": payload.candidate_phone,
+            "candidate_location": _esc_typst(payload.candidate_location),
+            "github_url": gh_url,
+            "github_display": _esc_typst(gh_display) if gh_display else None,
+            "linkedin_url": li_url,
+            "linkedin_display": _esc_typst(li_display) if li_display else None,
+            "portfolio_url": pf_url,
+            "portfolio_display": _esc_typst(pf_display) if pf_display else None,
+            "orcid_url": or_url,
+            "orcid_display": _esc_typst(or_display) if or_display else None,
+            "professional_summary": _esc_typst(payload.professional_summary) if payload.professional_summary else None,
+            "sections": clean_sections,
+        }
+        if layout:
+            render_kwargs.update(layout)
+
+        return template.render(**render_kwargs)
 
     def render_cover_letter_typst(self, payload: CoverLetterPayload) -> str:
         """Renders Typst source code for a CoverLetterPayload."""

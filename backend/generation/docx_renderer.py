@@ -211,21 +211,38 @@ class DocxRenderer:
         self,
         payload: ResumePayload,
         output_docx_path: Path,
+        layout: Optional[Dict[str, Any]] = None,
     ) -> Path:
         """
         Creates an ATS-friendly single-column Word document (.docx).
         Uses right-aligned tab stops for timelines and embedded hyperlinks.
+        Supports layout options for margins, line spacing, and paragraph spacing.
         """
         output_docx_path.parent.mkdir(parents=True, exist_ok=True)
         doc = docx.Document()
 
-        # Set 0.5-inch margins for clean ATS spacing
+        cfg = layout or {}
+        margin_in = float(cfg.get("margin_in", 0.5))
+        # Ensure margin is clamped within Spec 7.1 / 7.6 hard limits (0.5 to 1.0)
+        margin_in = max(0.5, min(1.0, margin_in))
+        right_tab_stop = Inches(8.5 - 2 * margin_in)
+
+        font_size_body = float(cfg.get("font_size_body_pt", 9.0))
+        line_spacing = float(cfg.get("line_spacing", 1.15))
+        line_spacing = max(1.0, min(1.15, line_spacing))
+
+        space_before_heading = float(cfg.get("space_before_heading_pt", 7.0))
+        space_after_heading = float(cfg.get("space_after_heading_pt", 2.0))
+        space_after_entry = float(cfg.get("space_after_entry_pt", 1.0))
+        space_after_bullet = float(cfg.get("space_after_bullet_pt", 2.0))
+
+        # Set margins for clean ATS spacing
         sections = doc.sections
         for s in sections:
-            s.top_margin = Inches(0.5)
-            s.bottom_margin = Inches(0.5)
-            s.left_margin = Inches(0.5)
-            s.right_margin = Inches(0.5)
+            s.top_margin = Inches(margin_in)
+            s.bottom_margin = Inches(margin_in)
+            s.left_margin = Inches(margin_in)
+            s.right_margin = Inches(margin_in)
 
         # Candidate Name
         p_name = doc.add_paragraph()
@@ -311,30 +328,30 @@ class DocxRenderer:
             r_h.bold = True
             r_h.font.size = Pt(11)
             r_h.font.color.rgb = RGBColor(17, 24, 39)
-            h.paragraph_format.space_before = Pt(7)
-            h.paragraph_format.space_after = Pt(2)
+            h.paragraph_format.space_before = Pt(space_before_heading)
+            h.paragraph_format.space_after = Pt(space_after_heading)
 
             # Entries (Structured layout with right-aligned dates)
             if getattr(sec, "entries", None):
                 for entry in sec.entries:
                     p_entry = doc.add_paragraph()
-                    # 8.5" paper - 1.0" margins = 7.5" right tab stop
-                    p_entry.paragraph_format.tab_stops.add_tab_stop(Inches(7.5), WD_TAB_ALIGNMENT.RIGHT)
+                    # Dynamic right tab stop based on margin
+                    p_entry.paragraph_format.tab_stops.add_tab_stop(right_tab_stop, WD_TAB_ALIGNMENT.RIGHT)
                     p_entry.paragraph_format.space_before = Pt(3)
-                    p_entry.paragraph_format.space_after = Pt(1)
-                    p_entry.paragraph_format.line_spacing = 1.15
+                    p_entry.paragraph_format.space_after = Pt(space_after_entry)
+                    p_entry.paragraph_format.line_spacing = line_spacing
 
                     r_t = p_entry.add_run(entry.title)
                     r_t.bold = True
-                    r_t.font.size = Pt(9.5)
+                    r_t.font.size = Pt(font_size_body + 0.5)
                     r_t.font.color.rgb = RGBColor(17, 24, 39)
 
                     if entry.organization:
                         r_org = p_entry.add_run(f" | {entry.organization}")
-                        r_org.font.size = Pt(9.5)
+                        r_org.font.size = Pt(font_size_body + 0.5)
                     if entry.tech_stack:
                         r_tech = p_entry.add_run(f" | {entry.tech_stack}")
-                        r_tech.font.size = Pt(9)
+                        r_tech.font.size = Pt(font_size_body)
                         r_tech.font.color.rgb = RGBColor(55, 65, 81)
                     if entry.link_url:
                         p_entry.add_run(" | ")
@@ -344,26 +361,26 @@ class DocxRenderer:
                     if entry.date_range:
                         r_date = p_entry.add_run(f"\t{entry.date_range}")
                         r_date.bold = True
-                        r_date.font.size = Pt(9)
+                        r_date.font.size = Pt(font_size_body)
                         r_date.font.color.rgb = RGBColor(31, 41, 55)
 
                     if entry.sub_details:
                         p_sub = doc.add_paragraph(entry.sub_details)
                         p_sub.paragraph_format.space_before = Pt(0)
-                        p_sub.paragraph_format.space_after = Pt(2)
-                        p_sub.paragraph_format.line_spacing = 1.15
+                        p_sub.paragraph_format.space_after = Pt(space_after_entry)
+                        p_sub.paragraph_format.line_spacing = line_spacing
                         for r in p_sub.runs:
-                            r.font.size = Pt(8.8)
+                            r.font.size = Pt(font_size_body - 0.2)
                             r.font.italic = True
                             r.font.color.rgb = RGBColor(75, 85, 99)
 
                     for bullet in entry.bullets:
                         p_bullet = doc.add_paragraph(bullet.text, style="List Bullet")
                         p_bullet.paragraph_format.space_before = Pt(0)
-                        p_bullet.paragraph_format.space_after = Pt(2)
-                        p_bullet.paragraph_format.line_spacing = 1.15
+                        p_bullet.paragraph_format.space_after = Pt(space_after_bullet)
+                        p_bullet.paragraph_format.line_spacing = line_spacing
                         for r in p_bullet.runs:
-                            r.font.size = Pt(9)
+                            r.font.size = Pt(font_size_body)
                             r.font.color.rgb = RGBColor(55, 65, 81)
 
             if sec.free_text:
@@ -375,19 +392,19 @@ class DocxRenderer:
                     sub_m = re.match(r"^([A-Za-z0-9&/\-,\s]{2,45}):$", s_line)
                     if sub_m:
                         p_subhead = doc.add_paragraph()
-                        p_subhead.paragraph_format.space_before = Pt(4)
-                        p_subhead.paragraph_format.space_after = Pt(1)
-                        p_subhead.paragraph_format.line_spacing = 1.15
+                        p_subhead.paragraph_format.space_before = Pt(space_after_heading + 2)
+                        p_subhead.paragraph_format.space_after = Pt(space_after_entry)
+                        p_subhead.paragraph_format.line_spacing = line_spacing
                         r_sh = p_subhead.add_run(sub_m.group(1).strip() + ":")
                         r_sh.bold = True
-                        r_sh.font.size = Pt(9.5)
+                        r_sh.font.size = Pt(font_size_body + 0.5)
                         r_sh.font.color.rgb = RGBColor(17, 24, 39)
                         continue
 
                     p_line = doc.add_paragraph()
                     p_line.paragraph_format.space_before = Pt(0)
-                    p_line.paragraph_format.space_after = Pt(2.5)
-                    p_line.paragraph_format.line_spacing = 1.15
+                    p_line.paragraph_format.space_after = Pt(space_after_bullet)
+                    p_line.paragraph_format.line_spacing = line_spacing
 
                     is_bullet = bool(re.match(r"^[•\-\*]", s_line))
                     content = re.sub(r"^[•\-\*]\s*", "", s_line).strip()
@@ -398,35 +415,35 @@ class DocxRenderer:
                         bullet_prefix = "• " if is_bullet else ""
                         r_head = p_line.add_run(f"{bullet_prefix}{cat_m.group(1).strip()}: ")
                         r_head.bold = True
-                        r_head.font.size = Pt(9)
+                        r_head.font.size = Pt(font_size_body)
                         r_head.font.color.rgb = RGBColor(17, 24, 39)
 
                         r_body = p_line.add_run(cat_m.group(2).strip())
                         r_body.bold = False
-                        r_body.font.size = Pt(9)
+                        r_body.font.size = Pt(font_size_body)
                         r_body.font.color.rgb = RGBColor(55, 65, 81)
                     elif is_bullet:
                         r_bullet = p_line.add_run("• ")
                         r_bullet.bold = True
-                        r_bullet.font.size = Pt(9)
+                        r_bullet.font.size = Pt(font_size_body)
                         r_bullet.font.color.rgb = RGBColor(17, 24, 39)
 
                         r_body = p_line.add_run(unbolded)
-                        r_body.font.size = Pt(9)
+                        r_body.font.size = Pt(font_size_body)
                         r_body.font.color.rgb = RGBColor(55, 65, 81)
                     else:
                         r_body = p_line.add_run(s_line)
-                        r_body.font.size = Pt(9)
+                        r_body.font.size = Pt(font_size_body)
                         r_body.font.color.rgb = RGBColor(55, 65, 81)
 
             if sec.bullets and not getattr(sec, "entries", None):
                 for bullet in sec.bullets:
                     p_bullet = doc.add_paragraph(bullet.text, style="List Bullet")
                     p_bullet.paragraph_format.space_before = Pt(0)
-                    p_bullet.paragraph_format.space_after = Pt(2)
-                    p_bullet.paragraph_format.line_spacing = 1.15
+                    p_bullet.paragraph_format.space_after = Pt(space_after_bullet)
+                    p_bullet.paragraph_format.line_spacing = line_spacing
                     for r in p_bullet.runs:
-                        r.font.size = Pt(9)
+                        r.font.size = Pt(font_size_body)
                         r.font.color.rgb = RGBColor(55, 65, 81)
 
         doc.save(str(output_docx_path))

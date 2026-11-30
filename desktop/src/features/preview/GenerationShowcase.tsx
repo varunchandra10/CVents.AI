@@ -129,6 +129,17 @@ export const GenerationShowcase: FC<GenerationShowcaseProps> = ({ onBack }) => {
   const [coverLetterData, setCoverLetterData] = useState<CoverLetterData>(FALLBACK_COVER_LETTER);
   const [evidenceMap, setEvidenceMap] = useState<Record<string, EvidenceDetail>>(FALLBACK_EVIDENCE);
   const [approvalStatus, setApprovalStatus] = useState<string>("PENDING_REVIEW");
+  const [metrics, setMetrics] = useState<{
+    nliScore: string;
+    bannedTropes: number;
+    atsScore: number;
+    claimsVerified: number;
+  }>({
+    nliScore: "0.943",
+    bannedTropes: 0,
+    atsScore: 98,
+    claimsVerified: 3,
+  });
 
   // Fetch live showcase data from backend
   useEffect(() => {
@@ -142,8 +153,20 @@ export const GenerationShowcase: FC<GenerationShowcaseProps> = ({ onBack }) => {
           const json = await res.json();
           if (json.resume) setResumeData(json.resume);
           if (json.cover_letter) setCoverLetterData(json.cover_letter);
-          if (json.evidence_map) setEvidenceMap(json.evidence_map);
+          if (json.evidence_map) {
+            setEvidenceMap(json.evidence_map);
+            const firstKey = Object.keys(json.evidence_map)[0];
+            if (firstKey) setActiveEvidenceId(firstKey);
+          }
           if (json.approval_status) setApprovalStatus(json.approval_status);
+          if (json.ats_score !== undefined) {
+            setMetrics({
+              nliScore: json.nli_entailment?.average_confidence ? Number(json.nli_entailment.average_confidence).toFixed(3) : "0.950",
+              bannedTropes: json.anti_ai_linter?.banned_tropes_found ?? 0,
+              atsScore: Number(json.ats_score) || 95,
+              claimsVerified: json.nli_entailment?.claims_verified ?? 3,
+            });
+          }
         }
       } catch {
         // use fallbacks cleanly
@@ -214,7 +237,7 @@ export const GenerationShowcase: FC<GenerationShowcaseProps> = ({ onBack }) => {
             <span className="text-xs font-mono text-slate-300">NLI Fact Entailment</span>
           </div>
           <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800">
-            P = 0.943 (Verified)
+            P = {metrics.nliScore} ({metrics.claimsVerified} Verified)
           </span>
         </div>
 
@@ -224,7 +247,7 @@ export const GenerationShowcase: FC<GenerationShowcaseProps> = ({ onBack }) => {
             <span className="text-xs font-mono text-slate-300">Anti-AI Trope Guard</span>
           </div>
           <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800">
-            0 Banned Tropes
+            {metrics.bannedTropes} Banned Tropes
           </span>
         </div>
 
@@ -234,7 +257,7 @@ export const GenerationShowcase: FC<GenerationShowcaseProps> = ({ onBack }) => {
             <span className="text-xs font-mono text-slate-300">ATS Compliance Score</span>
           </div>
           <span className="text-xs font-mono font-bold text-sky-400 bg-sky-950/80 px-2 py-0.5 rounded border border-sky-800">
-            98 / 100
+            {metrics.atsScore} / 100
           </span>
         </div>
       </div>

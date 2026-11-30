@@ -41,7 +41,7 @@ export interface StackHealthResponse {
   disk: DiskHealth;
 }
 
-export const API_HOST = "127.0.0.1:8000";
+export const API_HOST = "127.0.0.1:8001";
 export const API_BASE_URL = `http://${API_HOST}`;
 export const WS_BASE_URL = `ws://${API_HOST}`;
 
@@ -75,7 +75,7 @@ export async function createApiClient(baseUrl = API_BASE_URL): Promise<AxiosInst
   return axios.create({
     baseURL: baseUrl,
     headers,
-    timeout: 10000,
+    timeout: 60000,
   });
 }
 
@@ -160,6 +160,21 @@ export interface MatchResultResponse {
   overall_tier: string;
 }
 
+export interface GenerateResumeParams {
+  job_id?: string;
+  match_result_id?: string;
+  role_title?: string;
+  company_name?: string;
+  target_skills?: string[];
+  template?: string;
+  jd_text?: string;
+  projects_dir?: string;
+  about_me_path?: string;
+  generate_cover_letter?: boolean;
+  output_dir?: string;
+  target_pages?: number;
+}
+
 export interface GeneratedResumeResponse {
   id: string;
   job_id: string;
@@ -169,12 +184,57 @@ export interface GeneratedResumeResponse {
   sections: Array<{
     title?: string;
     section_name?: string;
-    bullets: Array<{ text: string; primary_evidence_id?: string }>;
+    bullets?: Array<{
+      id?: string;
+      text: string;
+      primary_evidence_id?: string;
+      claim_type?: string;
+      contains_metric?: boolean;
+      metric_value?: any;
+    }>;
+    entries?: Array<any>;
+    free_text?: string;
   }>;
   bullet_count: number;
   targeted_keywords: string[];
   template: string;
-  resume_payload: unknown;
+  resume_payload: any;
+  pdf_path?: string | null;
+  docx_path?: string | null;
+  markdown_path?: string | null;
+  cover_letter_pdf_path?: string | null;
+  cover_letter_docx_path?: string | null;
+  cover_letter_markdown_path?: string | null;
+  cover_letter_payload?: any | null;
+  ats_gap_report?: {
+    ats_match_percentage: number;
+    is_passing: boolean;
+    matched_skills: string[];
+    missing_must_have: string[];
+    missing_nice_to_have: string[];
+    synonym_opportunities?: Array<any>;
+    actionable_recommendations?: string[];
+  } | null;
+  tailoring_report_path?: string | null;
+  layout_report?: any | null;
+  page_count?: number | null;
+  fits_target_pages?: boolean | null;
+  verification_report?: {
+    passed: boolean;
+    blockers: string[];
+    warnings: string[];
+    total_checks: number;
+    passed_checks: number;
+    metrics_verified: number;
+    metrics_flagged: number;
+    hyperlinks_checked: number;
+    hyperlinks_failed: number;
+    provenance_bullets_checked?: number;
+    provenance_bullets_failed?: number;
+  } | null;
+  delivery_status?: string | null;
+  delivery_report_path?: string | null;
+  generated_files: string[];
 }
 
 export interface ATSLintResponse {
@@ -267,15 +327,47 @@ export async function matchJob(jobId: string): Promise<MatchResultResponse> {
   return response.data;
 }
 
-export async function generateResume(payload: {
-  job_id?: string;
-  match_result_id?: string;
-  role_title?: string;
-  company_name?: string;
-  target_skills?: string[];
-}): Promise<GeneratedResumeResponse> {
+export async function generateResume(
+  payload: GenerateResumeParams
+): Promise<GeneratedResumeResponse> {
   const client = await createApiClient();
-  const response = await client.post<GeneratedResumeResponse>("/generation/generate-resume", payload);
+  const response = await client.post<GeneratedResumeResponse>(
+    "/generation/generate-resume",
+    payload,
+    { timeout: 120000 }
+  );
+  return response.data;
+}
+
+export async function downloadArtifact(
+  filePathOrName: string,
+  downloadName?: string
+): Promise<Blob> {
+  const client = await createApiClient();
+  const response = await client.get("/generation/download-artifact", {
+    params: { path: filePathOrName },
+    responseType: "blob",
+    timeout: 30000,
+  });
+  if (downloadName) {
+    saveBlobToFile(response.data, downloadName);
+  }
+  return response.data;
+}
+
+export async function fetchLatestResume(): Promise<GeneratedResumeResponse | null> {
+  const client = await createApiClient();
+  try {
+    const response = await client.get<GeneratedResumeResponse>("/generation/latest-resume");
+    return response.data;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchShowcaseData(): Promise<any> {
+  const client = await createApiClient();
+  const response = await client.get("/generation/showcase-data");
   return response.data;
 }
 

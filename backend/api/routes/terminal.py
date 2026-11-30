@@ -47,13 +47,16 @@ ASCII_AGENT_BANNER = (
     "       \x1b[1;36m'--------'\x1b[0m\r\n"
     "        \x1b[1;36m/|    |\\\x1b[0m\r\n"
     "       \x1b[1;36m(_|____|_)\x1b[0m\r\n\r\n"
-    " \x1b[1;33m=== CVENTS LOCAL AGENT ===\x1b[0m\r\n"
+    " \x1b[1;33m=== CVENTS AGENT WORKSPACE ===\x1b[0m\r\n"
+    " \x1b[37mActive Agent      :\x1b[0m \x1b[1;32mOrchestrator [CVENTS]\x1b[0m\r\n"
+    " \x1b[37mCurrent Task      :\x1b[0m \x1b[1;36mInteractive Agent Console\x1b[0m\r\n"
     " \x1b[90m-----------------------------------\x1b[0m\r\n"
     " \x1b[37mto check ollama   :\x1b[0m \x1b[1;36mollama list\x1b[0m\r\n"
     " \x1b[37mto check versions :\x1b[0m \x1b[1;32mpython -V\x1b[0m\r\n"
     " \x1b[37mto clear terminal :\x1b[0m \x1b[1;33mcls\x1b[0m\r\n"
     " \x1b[37mto feed target jd :\x1b[0m \x1b[1;35mfeed\x1b[0m\r\n"
-    " \x1b[90m-----------------------------------\x1b[0m\r\n\r\n"
+    " \x1b[90m-----------------------------------\x1b[0m\r\n"
+    " Agent [CVENTS]> "
 )
 
 
@@ -156,7 +159,15 @@ async def terminal_websocket_endpoint(websocket: WebSocket) -> None:
     if sys.platform == "win32" and HAS_WINPTY:
         try:
             pty = winpty.PtyProcess.spawn(
-                ["powershell.exe", "-NoLogo", "-ExecutionPolicy", "Bypass"],
+                [
+                    "powershell.exe",
+                    "-NoLogo",
+                    "-NoExit",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-Command",
+                    "& { function global:prompt { 'Agent [CVENTS]> ' }; function global:feed { } }",
+                ],
                 cwd=str(WORKSPACE_ROOT),
                 env=env,
                 dimensions=(24, 80),
@@ -246,10 +257,18 @@ async def terminal_websocket_endpoint(websocket: WebSocket) -> None:
 
     if sys.platform == "win32":
         shell_binary = "powershell.exe"
-        shell_args = ["-NoLogo", "-NoExit", "-ExecutionPolicy", "Bypass"]
+        shell_args = [
+            "-NoLogo",
+            "-NoExit",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            "& { function global:prompt { 'Agent [CVENTS]> ' }; function global:feed { } }",
+        ]
     else:
         shell_binary = os.environ.get("SHELL", "/bin/bash")
         shell_args = ["-i"]
+        env["PS1"] = "Agent [CVENTS]> "
 
     try:
         process = subprocess.Popen(

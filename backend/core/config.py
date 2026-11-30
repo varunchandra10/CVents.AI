@@ -22,7 +22,7 @@ class Settings(BaseSettings):
         default="127.0.0.1",
         description="Local host binding. Must be strictly 127.0.0.1 or localhost.",
     )
-    port: int = Field(default=8000, ge=1024, le=65535)
+    port: int = Field(default=8001, ge=1024, le=65535)
     app_env: Literal["development", "production", "test"] = "production"
 
     # Database & Storage

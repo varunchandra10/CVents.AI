@@ -26,9 +26,17 @@ from backend.core.config import get_settings
 from backend.core.exceptions import GuardrailError, IngestionArmorError
 from backend.core.logging import get_logger
 from backend.ingestion.armor import ArmorDecision, FileIngestionArmor
+from backend.ingestion.ingestion_engine import IngestionEngine
 from backend.ingestion.injection_scrubber import InjectionScrubber
 from backend.profile.normalizer import SkillNormalizer
 from backend.schemas.evidence import ClaimType, EvidenceNode, VerificationStatus
+from backend.schemas.ingestion import (
+    AtomicFact,
+    FactsStore,
+    Manifest,
+    ProfileData,
+    ProjectFactRecord,
+)
 from backend.schemas.profile import (
     CareerLevel,
     CareerProfile,
@@ -160,6 +168,13 @@ class MarkdownProjectStore:
         self._next_edu_idx = 1
         self._next_blt_idx = 1
         self._last_synced_at: Optional[datetime] = None
+
+        # Spec Step 1-4 Ingestion & Provenance Engine State
+        self.ingestion_engine = IngestionEngine()
+        self.facts_store: Optional[FactsStore] = None
+        self.manifest: Optional[Manifest] = None
+        self.profile_data: Optional[ProfileData] = None
+        self.project_records: List[ProjectFactRecord] = []
 
     # --------------------------------------------------------------------------
     # ID Generators
@@ -839,6 +854,22 @@ class MarkdownProjectStore:
         # Sync to SQLite if engine is present
         self._persist_to_db()
 
+        # Run Spec Step 1-4 Ingestion & Provenance Engine
+        try:
+            input_dir = p_dir.parent if (p_dir.parent / "about_me.md").exists() else p_dir
+            runs_dir = input_dir / "output" / "ingestion"
+            manifest, profile_data, jd_data, project_records, facts_store = self.ingestion_engine.run_ingestion_pipeline(
+                input_dir=input_dir,
+                output_dir=runs_dir,
+                about_me_filename=self.about_me_path.name if self.about_me_path else "about_me.md",
+            )
+            self.manifest = manifest
+            self.profile_data = profile_data
+            self.project_records = project_records
+            self.facts_store = facts_store
+        except Exception as exc:
+            logger.warning("ingestion_engine_run_failed", error=str(exc))
+
         return VaultSyncResult(
             added_files=added_files,
             modified_files=[],
@@ -1066,11 +1097,11 @@ class MarkdownProjectStore:
                                 location_city, location_country, linkedin_url, github_url,
                                 portfolio_url, career_objective, target_roles
                             ) VALUES (
-                                'PRF-2026-0001', 1, 'mid_career', 'Alex Mercer', 'alex.mercer@example.com',
-                                '+1 (555) 234-5678', 'San Francisco', 'USA', 'linkedin.com/in/alexmercer',
-                                'github.com/alexmercer', 'alexmercer.dev',
-                                'Distributed systems engineer with 6+ years experience.',
-                                '["Distributed Systems Engineer", "Backend Architect"]'
+                                'PRF-2026-0001', 1, 'mid_career', 'Candidate', 'candidate@example.com',
+                                NULL, NULL, NULL, NULL,
+                                NULL, NULL,
+                                'Software Systems Engineer',
+                                '["Software Engineer"]'
                             )
                         """)
                     )
@@ -1393,3 +1424,15 @@ class MarkdownProjectStore:
             "total_source_documents": len(self._source_documents),
             "last_synced_at": self._last_synced_at.isoformat() if self._last_synced_at else None,
         }
+
+    def get_facts_store(self) -> Optional[FactsStore]:
+        return self.facts_store
+
+    def get_manifest(self) -> Optional[Manifest]:
+        return self.manifest
+
+    def get_profile_data(self) -> Optional[ProfileData]:
+        return self.profile_data
+
+    def get_project_records(self) -> List[ProjectFactRecord]:
+        return self.project_records

@@ -183,16 +183,44 @@ class JDParser:
         "Linux", "Nginx", "HAProxy", "Envoy", "Istio", "Prometheus", "Grafana", "OpenTelemetry",
         # ML / AI
         "PyTorch", "TensorFlow", "scikit-learn", "LangChain", "LangGraph", "LlamaIndex",
-        "HuggingFace", "Ollama", "ONNX", "CUDA", "Ray",
+        "HuggingFace", "Ollama", "ONNX", "CUDA", "Ray", "NLP", "Natural Language Processing",
+        "RAG", "Retrieval-Augmented Generation", "LLM", "Large Language Models",
+        "Computer Vision",
         # Consensus / Distributed
         "Raft", "Paxos", "etcd", "ZooKeeper",
-        # Frontend
-        "React", "Vue", "Next.js", "Vite", "Tailwind", "TypeScript",
+        # Frontend / Full-Stack
+        "React", "Vue", "Next.js", "Node.js", "Express", "Vite", "Tailwind", "Playwright",
         # DevOps
-        "GitHub Actions", "GitLab CI", "Jenkins", "ArgoCD", "Helm",
+        "GitHub Actions", "GitLab CI", "Jenkins", "ArgoCD", "Helm", "Cloud Run",
         # Protocols
         "WebSocket", "SSE", "MQTT", "HTTP/2", "eBPF",
     ]
+
+    _ACRONYM_PAIRS: Dict[str, str] = {
+        "nlp": "Natural Language Processing (NLP)",
+        "natural language processing": "Natural Language Processing (NLP)",
+        "rag": "Retrieval-Augmented Generation (RAG)",
+        "retrieval-augmented generation": "Retrieval-Augmented Generation (RAG)",
+        "llm": "Large Language Models (LLM)",
+        "large language models": "Large Language Models (LLM)",
+        "cv": "Computer Vision (CV)",
+        "computer vision": "Computer Vision (CV)",
+        "ci/cd": "Continuous Integration and Deployment (CI/CD)",
+    }
+
+    @classmethod
+    def expand_acronym_pairs(cls, skills: List[str]) -> List[str]:
+        """Normalizes key technical acronyms to 'Full Name (ACRONYM)' once, deduplicated."""
+        seen: set[str] = set()
+        out: List[str] = []
+        for s in skills:
+            key = s.strip().lower()
+            mapped = cls._ACRONYM_PAIRS.get(key, s.strip())
+            norm_key = mapped.lower()
+            if norm_key and norm_key not in seen:
+                seen.add(norm_key)
+                out.append(mapped)
+        return out
 
     def __init__(
         self,
@@ -335,11 +363,12 @@ class JDParser:
                 domain = d
                 break
 
-        # Must-have skills: scan tech catalog against JD
+        # Must-have skills: scan tech catalog against JD and expand key acronyms
         found_skills: List[str] = []
         for tech in self._DEFAULT_TECH_CATALOG:
             if re.search(rf"\b{re.escape(tech)}\b", jd_text, re.IGNORECASE):
                 found_skills.append(tech)
+        found_skills = self.expand_acronym_pairs(found_skills)
 
         # Company name: heuristic
         company_name: Optional[str] = None
