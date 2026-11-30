@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.api.middleware.auth import SessionTokenMiddleware
+from backend.api.routes.factory import router as factory_router
 from backend.api.routes.generation import router as generation_router
 from backend.api.routes.health import router as health_router
 from backend.api.routes.jobs import router as jobs_router
@@ -99,6 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(jobs_router)
     app.include_router(terminal_router)
     app.include_router(generation_router)
+    app.include_router(factory_router)
 
     # 4. Global Exception Handlers
     @app.exception_handler(AppError)
